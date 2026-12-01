@@ -11,6 +11,18 @@ description = "``aiapy`` is a Python package for analyzing data from the Atmosph
 requires-python = ">=3.13"
 readme = { file = "README.rst", content-type = "text/x-rst" }
 license-files = ["licenses/LICENSE.rst"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: BSD License",
+  "Natural Language :: English",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering :: Astronomy",
+]
 authors = [
   { name = "AIA Instrument Team @ LMSAL", email = "nfreij@seti.org" },
 ]
@@ -30,18 +42,6 @@ keywords = [
   "AIA",
   "solar dynamics observatory",
   "atmospheric imaging assembly",
-]
-classifiers = [
-  "Development Status :: 4 - Beta",
-  "Intended Audience :: Science/Research",
-  "License :: OSI Approved :: BSD License",
-  "Natural Language :: English",
-  "Operating System :: OS Independent",
-  "Programming Language :: Python",
-  "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.13",
-  "Programming Language :: Python :: 3.14",
-  "Topic :: Scientific/Engineering :: Astronomy",
 ]
 
 [project.optional-dependencies]
