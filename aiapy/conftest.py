@@ -11,6 +11,7 @@ import pytest
 import astropy.units as u
 from astropy.coordinates import SkyCoord
 from astropy.io import fits
+from astropy.table import vstack
 
 import sunpy.data.test
 import sunpy.map
@@ -18,6 +19,7 @@ from sunpy import log
 from sunpy.data import cache
 
 from aiapy.calibrate.utils import get_correction_table, get_pointing_table
+from aiapy.tests.data import get_test_filepath
 from aiapy.tests.helpers import CHANNELS, make_aia_map
 from aiapy.utils import detector_dimensions
 
@@ -91,6 +93,19 @@ def aia_193_level1_map(aia_193_level1_file):
 def jsoc_correction_table():
     # Shared between tests so the JSOC is queried once
     return get_correction_table("jsoc")
+
+
+@pytest.fixture
+def correction_table_thick():
+    """
+    The V8 test table with its ``94_THIN`` rows repeated as ``94_THICK``,
+    degrading at a different rate so that the two filters give different corrections.
+    """
+    table = get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
+    thick = table[table["WAVE_STR"] == "94_THIN"]
+    thick.replace_column("WAVE_STR", np.full(len(thick), "94_THICK"))
+    thick["EFFA_P1"] += 1e-4
+    return vstack([table, thick])
 
 
 @pytest.fixture(scope="session")

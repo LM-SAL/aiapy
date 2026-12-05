@@ -124,6 +124,12 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
     `degradation`. Any keyword arguments that can be passed to `degradation`
     can also be passed in here.
 
+    The correction is selected by the map's ``WAVE_STR``, so an image taken
+    through a thick focal-plane filter (``"94_THICK"``, for example) is
+    corrected with that filter's calibration. The table from JSOC has these
+    rows; the one from SSW does not, and with it such an image raises an error.
+    A map without ``WAVE_STR`` is taken to be through the thin filter.
+
     Parameters
     ----------
     smap : `~sunpy.map.sources.AIAMap`
@@ -149,6 +155,7 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
         smap.date,
         correction_table=correction_table,
         calibration_version=calibration_version,
+        wave_str=smap.meta.get("wave_str"),
     )
     return smap / d
 
@@ -161,6 +168,7 @@ def degradation(
     *,
     correction_table=None,
     calibration_version=LATEST_CORRECTION_VERSION,
+    wave_str=None,
 ) -> u.dimensionless_unscaled:
     r"""
     Correction to account for time-dependent degradation of the instrument.
@@ -201,6 +209,10 @@ def degradation(
     calibration_version : `int`, optional
         The version of the correction table to use.
         Defaults to the latest version defined in this module.
+    wave_str : `str`, optional
+        The ``WAVE_STR`` of the observation, such as ``"94_THICK"``, which selects
+        the calibration of the filter it was taken through.
+        Defaults to None, which selects the thin filter (no filter for 1600, 1700 and 4500).
 
     Returns
     -------
@@ -221,7 +233,7 @@ def degradation(
     poly = np.zeros(obstime.shape)
     for idx, t in enumerate(obstime):
         table = _select_epoch_from_correction_table(
-            channel, t, correction_table, calibration_version=calibration_version
+            channel, t, correction_table, calibration_version=calibration_version, wave_str=wave_str
         )
         # Time difference between obstime and start of epoch
         dt = (t - table["T_START"][-1]).to(u.day).value

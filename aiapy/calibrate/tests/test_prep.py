@@ -14,6 +14,7 @@ from sunpy.map import Map
 from aiapy.calibrate import correct_degradation, degradation, register
 from aiapy.calibrate.utils import get_correction_table
 from aiapy.tests.data import get_test_filepath
+from aiapy.tests.helpers import make_aia_map
 from aiapy.utils import AIApyUserWarning
 
 
@@ -224,6 +225,67 @@ def test_degradation_time_array() -> None:
     assert time_correction.shape == obstime.shape
     for o, tc in zip(obstime, time_correction, strict=True):
         assert tc == degradation(94 * u.angstrom, o, correction_table=correction_table, calibration_version=8)
+
+
+@pytest.mark.parametrize("wave_str", ["94_THIN", "94_THICK"])
+def test_correct_degradation_wave_str(correction_table_thick, wave_str) -> None:
+    # The map's WAVE_STR selects the filter
+    smap = make_aia_map(np.full((4, 4), 10.0), 94, wave_str=wave_str)
+    corrected = correct_degradation(smap, correction_table=correction_table_thick, calibration_version=8)
+    d = degradation(
+        94 * u.angstrom, smap.date, correction_table=correction_table_thick, calibration_version=8, wave_str=wave_str
+    )
+    np.testing.assert_allclose(corrected.data, smap.data / d.to_value())
+
+
+def test_degradation_thick_differs(correction_table_thick) -> None:
+    obstime = astropy.time.Time("2020-01-01T00:00:00", scale="utc")
+    kwargs = {"correction_table": correction_table_thick, "calibration_version": 8}
+    thin = degradation(94 * u.angstrom, obstime, **kwargs)
+    thick = degradation(94 * u.angstrom, obstime, wave_str="94_THICK", **kwargs)
+    assert thin == degradation(94 * u.angstrom, obstime, wave_str="94_THIN", **kwargs)
+    assert not u.allclose(thick, thin)
+
+
+def test_correct_degradation_without_wave_str(correction_table_thick) -> None:
+    # A map without WAVE_STR is taken to be through the thin filter
+    smap = make_aia_map(np.full((4, 4), 10.0), 94)
+    del smap.meta["wave_str"]
+    corrected = correct_degradation(smap, correction_table=correction_table_thick, calibration_version=8)
+    d = degradation(94 * u.angstrom, smap.date, correction_table=correction_table_thick, calibration_version=8)
+    np.testing.assert_allclose(corrected.data, smap.data / d.to_value())
+
+
+def test_correct_degradation_thick_missing() -> None:
+    # A table without thick rows raises rather than correcting as the thin filter
+    smap = make_aia_map(np.full((4, 4), 10.0), 94, wave_str="94_THICK")
+    correction_table = get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
+    with pytest.raises(ValueError, match=r"does not contain calibration for 94_THICK and version 8"):
+        correct_degradation(smap, correction_table=correction_table, calibration_version=8)
+
+
+@pytest.mark.remote_data
+@pytest.mark.parametrize(
+    ("wavelength", "result"),
+    [
+        (171, 0.78689534),
+        (304, 0.14925060),
+        (211, 0.82998715),
+        (193, 0.86181865),
+        (335, 0.32689420),
+        (94, 0.85224834),
+        (131, 0.67764006),
+    ],
+)
+def test_degradation_thick(jsoc_correction_table, wavelength, result) -> None:
+    # The JSOC table has the thick filters; the SSW one does not
+    obstime = astropy.time.Time("2015-01-01T00:00:00", scale="utc")
+    channel = wavelength * u.angstrom
+    wave_str = f"{wavelength}_THICK"
+    time_correction = degradation(channel, obstime, correction_table=jsoc_correction_table, wave_str=wave_str)
+    assert_quantity_allclose(time_correction, result * u.dimensionless_unscaled, atol=1e-3)
+    with pytest.raises(ValueError, match=rf"does not contain calibration for {wave_str} and version 10"):
+        degradation(channel, obstime, correction_table=get_correction_table("SSW"), wave_str=wave_str)
 
 
 def test_register_cupy(aia_171_map) -> None:

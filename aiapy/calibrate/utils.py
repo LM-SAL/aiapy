@@ -140,7 +140,7 @@ def get_correction_table(source="SSW") -> QTable:
 @u.quantity_input
 @validate_channel("channel")
 def _select_epoch_from_correction_table(
-    channel: u.angstrom, obstime, correction_table, calibration_version=LATEST_CORRECTION_VERSION
+    channel: u.angstrom, obstime, correction_table, calibration_version=LATEST_CORRECTION_VERSION, *, wave_str=None
 ):
     """
     Return correction table with only the first epoch and the epoch in which
@@ -154,19 +154,29 @@ def _select_epoch_from_correction_table(
     calibration_version : `int`
         The version of the correction table to use.
         Defaults to the latest version defined in this module.
+    wave_str : `str`, optional
+        The ``WAVE_STR`` of the observation, such as ``"94_THICK"``, which selects
+        the rows for the filter it was taken through.
+        Defaults to None, which selects the thin filter (no filter for 1600, 1700 and 4500).
     """
-    # Select only this channel
-    # NOTE: The WAVE_STR prime keys for the aia.response JSOC series for the
-    # non-EUV channels do not have a thick/thin designation
-    thin = "_THIN" if channel not in (1600, 1700, 4500) * u.angstrom else ""
     wave = channel.to(u.angstrom).value
-    table = correction_table[correction_table["WAVE_STR"] == f"{wave:.0f}{thin}"]
+    name = f"{channel:0.0f}" if wave_str is None else wave_str
+    if wave_str is None:
+        # NOTE: The WAVE_STR prime keys for the aia.response JSOC series for the
+        # non-EUV channels do not have a thick/thin designation
+        thin = "_THIN" if channel not in (1600, 1700, 4500) * u.angstrom else ""
+        wave_str = f"{wave:.0f}{thin}"
+    elif wave_str.split("_")[0] != f"{wave:.0f}":
+        msg = f"WAVE_STR {wave_str} is not for the channel {channel:0.0f}."
+        raise ValueError(msg)
+    # Select only this channel and filter
+    table = correction_table[correction_table["WAVE_STR"] == wave_str]
     # 4500 only went to level 3 for calibration.
     if wave == 4500:
         calibration_version = min(calibration_version, 3)
     table = table[table["VER_NUM"] == calibration_version]
     if len(table) == 0:
-        msg = f"Correction table does not contain calibration for {channel:0.0f} and version {calibration_version}."
+        msg = f"Correction table does not contain calibration for {name} and version {calibration_version}."
         raise ValueError(
             msg,
         )

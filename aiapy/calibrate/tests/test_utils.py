@@ -76,6 +76,26 @@ def test_correction_table_selection(wavelength, wave_str) -> None:
     assert table["T_START"][1] <= obstime < table["T_STOP"][1]
 
 
+@pytest.mark.parametrize(
+    ("wave_str", "expected"), [(None, "94_THIN"), ("94_THIN", "94_THIN"), ("94_THICK", "94_THICK")]
+)
+def test_correction_table_selection_wave_str(correction_table_thick, wave_str, expected) -> None:
+    table = _select_epoch_from_correction_table(94 * u.angstrom, obstime, correction_table_thick, 8, wave_str=wave_str)
+    assert len(table) == 2
+    assert all(table["WAVE_STR"] == expected)
+    assert table["T_START"][1] <= obstime < table["T_STOP"][1]
+
+
+def test_correction_table_selection_wave_str_missing() -> None:
+    with pytest.raises(ValueError, match=r"does not contain calibration for 94_THICK and version 8"):
+        _select_epoch_from_correction_table(94 * u.angstrom, obstime, correction_table_local, 8, wave_str="94_THICK")
+
+
+def test_correction_table_selection_wave_str_mismatch() -> None:
+    with pytest.raises(ValueError, match=r"WAVE_STR 131_THIN is not for the channel 94 Angstrom"):
+        _select_epoch_from_correction_table(94 * u.angstrom, obstime, correction_table_local, 8, wave_str="131_THIN")
+
+
 def test_invalid_correction_table_input() -> None:
     with pytest.raises(
         ValueError,
