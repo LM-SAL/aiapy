@@ -115,7 +115,7 @@ def register(smap, *, missing=None, order=3, method="scipy"):
     return newmap
 
 
-def correct_degradation(smap, *, correction_table=None, calibration_version=LATEST_CORRECTION_VERSION):
+def correct_degradation(smap, *, correction_table=None, calibration_version=LATEST_CORRECTION_VERSION, wave_str=None):
     """
     Apply time-dependent degradation correction to an AIA map.
 
@@ -140,6 +140,9 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
     calibration_version : `int`, optional
         The version of the correction table to use.
         Defaults to the latest version defined in this module.
+    wave_str : `str`, optional
+        The ``WAVE_STR`` that selects the calibration, such as ``"94_THICK"``.
+        Defaults to None, which uses the map's ``WAVE_STR``.
 
     Returns
     -------
@@ -155,7 +158,7 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
         smap.date,
         correction_table=correction_table,
         calibration_version=calibration_version,
-        wave_str=smap.meta.get("wave_str"),
+        wave_str=smap.meta.get("wave_str") if wave_str is None else wave_str,
     )
     return smap / d
 

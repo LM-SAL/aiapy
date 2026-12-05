@@ -1,2 +1,2 @@
 `aiapy.calibrate.correct_degradation` now selects the correction by the map's ``WAVE_STR``, so an image taken through a thick focal-plane filter is corrected with that filter's calibration rather than the thin filter's, or raises if the correction table has no rows for it (the SSW table has none; the JSOC table has them).
-`aiapy.calibrate.degradation` takes the filter as a new ``wave_str`` keyword argument.
+`aiapy.calibrate.degradation` and `aiapy.calibrate.correct_degradation` take the filter as a new ``wave_str`` keyword argument.

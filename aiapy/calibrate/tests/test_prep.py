@@ -12,7 +12,7 @@ import sunpy.data.test
 from sunpy.map import Map
 
 from aiapy.calibrate import correct_degradation, degradation, register
-from aiapy.calibrate.utils import get_correction_table
+from aiapy.calibrate.utils import _select_epoch_from_correction_table, get_correction_table
 from aiapy.tests.data import get_test_filepath
 from aiapy.tests.helpers import make_aia_map
 from aiapy.utils import AIApyUserWarning
@@ -247,12 +247,14 @@ def test_degradation_thick_differs(correction_table_thick) -> None:
     assert not u.allclose(thick, thin)
 
 
-def test_correct_degradation_without_wave_str(correction_table_thick) -> None:
-    # A map without WAVE_STR is taken to be through the thin filter
+@pytest.mark.parametrize("wave_str", [None, "94_THICK"])
+def test_correct_degradation_without_map_wave_str(correction_table_thick, wave_str) -> None:
+    # Without a WAVE_STR in the map, the argument selects the filter, and the thin one by default
     smap = make_aia_map(np.full((4, 4), 10.0), 94)
     del smap.meta["wave_str"]
-    corrected = correct_degradation(smap, correction_table=correction_table_thick, calibration_version=8)
-    d = degradation(94 * u.angstrom, smap.date, correction_table=correction_table_thick, calibration_version=8)
+    kwargs = {"correction_table": correction_table_thick, "calibration_version": 8, "wave_str": wave_str}
+    corrected = correct_degradation(smap, **kwargs)
+    d = degradation(94 * u.angstrom, smap.date, **kwargs)
     np.testing.assert_allclose(corrected.data, smap.data / d.to_value())
 
 
@@ -284,6 +286,9 @@ def test_degradation_thick(jsoc_correction_table, wavelength, result) -> None:
     wave_str = f"{wavelength}_THICK"
     time_correction = degradation(channel, obstime, correction_table=jsoc_correction_table, wave_str=wave_str)
     assert_quantity_allclose(time_correction, result * u.dimensionless_unscaled, atol=1e-3)
+    # Apart from 94, thick and thin differ by less than the tolerance above, so check the rows too
+    table = _select_epoch_from_correction_table(channel, obstime, jsoc_correction_table, wave_str=wave_str)
+    assert all(table["WAVE_STR"] == wave_str)
     with pytest.raises(ValueError, match=rf"does not contain calibration for {wave_str} and version 10"):
         degradation(channel, obstime, correction_table=get_correction_table("SSW"), wave_str=wave_str)
 
