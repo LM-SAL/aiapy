@@ -33,6 +33,7 @@ __all__ = [
     "LATEST_CORRECTION_VERSION",
     "get_correction_table",
     "get_error_table",
+    "get_leak_table",
     "get_pointing_table",
 ]
 
@@ -55,6 +56,11 @@ _URL_HASH_CORRECTION_TABLE = {
 }
 _URL_HASH_CORRECTION_TABLE["latest"] = _URL_HASH_CORRECTION_TABLE[LATEST_CORRECTION_VERSION]
 _URL_HASH_ERROR_TABLE["latest"] = _URL_HASH_ERROR_TABLE[3]
+# The leak table is generated and published by the paper that measures the leak
+_URL_HASH_LEAK_TABLE = (
+    ["https://github.com/roytsmart/aia-94-leak-paper/releases/download/leak-table-v2/aia_V2_leak_table.ecsv"],
+    "36a70188f5b4a5dda6fa067e770571c64ee44b52f11ba503a96a5ad42cf486d0",
+)
 
 
 @manager.require("correction_table_latest", *_URL_HASH_CORRECTION_TABLE["latest"])
@@ -65,6 +71,11 @@ def _fetch_correction_table_latest():
 @manager.require("error_table_latest", *_URL_HASH_ERROR_TABLE["latest"])
 def _fetch_error_table_latest():
     return manager.get("error_table_latest")
+
+
+@manager.require("leak_table_latest", *_URL_HASH_LEAK_TABLE)
+def _fetch_leak_table_latest():
+    return manager.get("leak_table_latest")
 
 
 def get_correction_table(source="SSW") -> QTable:
@@ -374,3 +385,31 @@ def get_error_table(source="SSW") -> QTable:
     error_table["WAVELNTH"] = u.Quantity(error_table["WAVELNTH"], "Angstrom")
     error_table["DNPERPHT"] = u.Quantity(error_table["DNPERPHT"], "DN photon-1")
     return error_table
+
+
+def get_leak_table(source=None) -> QTable:
+    """
+    Return the table of the visible light that leaks into the 94 Å channel.
+
+    Each row holds the leak through one focal-plane filter (``WAVE_STR``)
+    from ``T_START`` to ``T_STOP``, in the terms `aiapy.calibrate.leak`
+    describes.
+
+    Parameters
+    ----------
+    source : `pathlib.Path`, `str`, optional
+        A file holding a leak table, in the ECSV format.
+        Defaults to None, which downloads the version of the table this version of aiapy uses.
+
+    Returns
+    -------
+    `~astropy.table.QTable`
+        Table of the leak.
+
+    See Also
+    --------
+    aiapy.calibrate.leak
+    """
+    if source is None:
+        source = _fetch_leak_table_latest()
+    return QTable.read(source, format="ascii.ecsv")
