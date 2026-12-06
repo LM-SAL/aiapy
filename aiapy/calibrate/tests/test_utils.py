@@ -76,18 +76,26 @@ def test_correction_table_selection(wavelength, wave_str) -> None:
     assert table["T_START"][1] <= obstime < table["T_STOP"][1]
 
 
+@pytest.mark.parametrize("old_date", ["2017-01-01T00:00:00.000", "2017-01-01T00:00:00Z"])
 @pytest.mark.parametrize("old_first", [True, False])
 @pytest.mark.parametrize("epoch", [0, 1])
-def test_correction_table_selection_newest_record(epoch, old_first) -> None:
-    # An older record of the first epoch, or of the epoch containing obstime,
-    # is not used, wherever it is in the table
+def test_correction_table_selection_newest_record(epoch, old_first, old_date) -> None:
+    # The JSOC and SSW tables write DATE differently, and the order of duplicate records is arbitrary
     expected = _select_epoch_from_correction_table(94 * u.angstrom, obstime, correction_table_local, 8)
     old = QTable(expected[epoch : epoch + 1])
-    old["DATE"] = ["2017-01-01T00:00:00.000"]
+    old["DATE"] = [old_date]
     old["EFF_AREA"] *= 2
     tables = [old, correction_table_local] if old_first else [correction_table_local, old]
     table = _select_epoch_from_correction_table(94 * u.angstrom, obstime, vstack(tables), 8)
     assert list(table["DATE"]) == list(expected["DATE"])
+    assert_quantity_allclose(table["EFF_AREA"], expected["EFF_AREA"])
+
+
+def test_correction_table_selection_without_date() -> None:
+    # DATE only chooses between records of one epoch, so tables built without it still work
+    expected = _select_epoch_from_correction_table(94 * u.angstrom, obstime, correction_table_local, 8)
+    without_date = correction_table_local[[name for name in correction_table_local.colnames if name != "DATE"]]
+    table = _select_epoch_from_correction_table(94 * u.angstrom, obstime, without_date, 8)
     assert_quantity_allclose(table["EFF_AREA"], expected["EFF_AREA"])
 
 
@@ -197,9 +205,7 @@ def test_use_latest_version_in_correction_tables(channel, jsoc_correction_table,
 @pytest.mark.remote_data
 @pytest.mark.parametrize("time", ["2015-08-01", "2016-01-01", "2019-01-01", "2024-01-01"])
 def test_use_newest_record_in_correction_tables(time, jsoc_correction_table, latest_ssw_correction_table) -> None:
-    # aia.response at the JSOC holds two records of each 94 Å epoch in version 10
-    # from 2011-10-06 on, written on 2020-11-02 and on 2020-11-19, in no particular
-    # order. The newer one is the one in the SSW table.
+    # JSOC holds two records of each 94 Å epoch in version 10 from 2011-10-06 on, and the newer is SSW's
     d_jsoc = degradation(94 * u.angstrom, Time(time), correction_table=jsoc_correction_table)
     d_ssw = degradation(94 * u.angstrom, Time(time), correction_table=latest_ssw_correction_table)
     assert_quantity_allclose(d_jsoc, d_ssw, rtol=1e-4)

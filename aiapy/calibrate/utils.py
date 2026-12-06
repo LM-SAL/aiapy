@@ -147,7 +147,8 @@ def _select_epoch_from_correction_table(
     ``obstime`` falls and for only one given calibration version.
 
     Where the table holds more than one record of an epoch, as ``aia.response``
-    at the JSOC does, the newest record, by ``DATE``, is used.
+    at the JSOC does, the newest record, by ``DATE``, is used, or the last one
+    if the table has no ``DATE``.
 
     Parameters
     ----------
@@ -173,12 +174,11 @@ def _select_epoch_from_correction_table(
         raise ValueError(
             msg,
         )
-    # NOTE: aia.response at the JSOC holds two records of some epochs within one
-    # version (for 94 Å in version 10, written on 2020-11-02 and on 2020-11-19),
-    # in no particular order. Keep only the newest record of each epoch, by DATE
-    # (ISO 8601, so it sorts as text), and put the epochs in order.
-    table = table[np.lexsort((np.asarray(table["DATE"], dtype=str), table["T_START"].jd))]
-    table = table[np.append(table["T_START"][1:] != table["T_START"][:-1], True)]
+    # NOTE: aia.response at the JSOC holds two records of some epochs in one version, so keep the newest of each.
+    start = table["T_START"].jd
+    dates = parse_time(table["DATE"]).jd if "DATE" in table.colnames else np.zeros(len(table))
+    order = np.lexsort((dates, start))
+    table = table[order[np.append(np.diff(start[order]) != 0, True)]]
     # Select the epoch for the given observation time
     obstime_in_epoch = np.logical_and(obstime >= table["T_START"], obstime < table["T_STOP"])
     if not obstime_in_epoch.any():
