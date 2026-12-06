@@ -93,7 +93,7 @@ def register(smap, *, missing=None, order=3, method="scipy"):
     else:
         scale = 0.6 * u.arcsec  # pragma: no cover # needs a full res image
     scale_factor = smap.scale[0] / scale
-    missing = smap.min() if missing is None else missing
+    missing = np.nanmin(smap.data) if missing is None else missing
     tempmap = smap.rotate(
         recenter=True,
         scale=scale_factor.value,

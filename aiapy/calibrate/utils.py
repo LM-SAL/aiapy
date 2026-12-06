@@ -165,6 +165,7 @@ def _select_epoch_from_correction_table(
     if wave == 4500:
         calibration_version = min(calibration_version, 3)
     table = table[table["VER_NUM"] == calibration_version]
+    table.sort("DATE", kind="stable")  # Newest records last; ties keep table order
     if len(table) == 0:
         msg = f"Correction table does not contain calibration for {channel:0.0f} and version {calibration_version}."
         raise ValueError(
@@ -182,8 +183,9 @@ def _select_epoch_from_correction_table(
         log.debug(
             f"Multiple valid epochs for {obstime}. Using the most recent one",
         )
-    # Create new table with only first and obstime epochs
-    return QTable(table[[0, i_epoch[-1]]])
+    # Create new table with only first and obstime epochs, the newest record of each
+    i_first = np.where(table["T_START"] == table["T_START"].min())[0]
+    return QTable(table[[i_first[-1], i_epoch[-1]]])
 
 
 def _download_pointing_table(directory=_download_dir):
