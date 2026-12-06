@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 import pytest
 
-import astropy.io.ascii
 import astropy.units as u
 from astropy.table import QTable, vstack
 from astropy.tests.helper import assert_quantity_allclose
@@ -64,27 +63,6 @@ def test_correction_table(source) -> None:
     assert isinstance(table["T_STOP"], Time)
 
 
-def test_correction_table_jsoc_newest_record(monkeypatch) -> None:
-    # The JSOC query returns superseded records too, in no particular order
-    records = astropy.io.ascii.read(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
-    superseded = records[records["WAVE_STR"] == "94_THIN"][[0, 5]]
-    superseded["DATE"] = ["2017-01-01T00:00:00Z"] * 2
-    superseded["EFF_AREA"] *= 2
-    response = vstack([superseded[:1], records, superseded[1:]]).to_pandas()
-    monkeypatch.setattr(utils, "_get_data_from_jsoc", lambda **kwargs: response)  # NOQA: ARG005
-    table = get_correction_table("JSOC")
-    assert list(table["DATE"]) == list(records["DATE"])
-    assert_quantity_allclose(table["EFF_AREA"], records["EFF_AREA"] * u.cm**2)
-
-
-@pytest.mark.remote_data
-def test_correction_table_jsoc_one_record_per_epoch(jsoc_correction_table) -> None:
-    # A superseded record left in the table would be selected or not by its position
-    table = jsoc_correction_table
-    epochs = set(zip(table["WAVE_STR"], table["VER_NUM"], table["T_START"].isot, strict=True))
-    assert len(epochs) == len(table)
-
-
 @pytest.mark.parametrize(("wavelength", "wave_str"), [(94 * u.angstrom, "94_THIN"), (1600 * u.angstrom, "1600")])
 def test_correction_table_selection(wavelength, wave_str) -> None:
     table = _select_epoch_from_correction_table(wavelength, obstime, correction_table_local, 8)
@@ -96,6 +74,16 @@ def test_correction_table_selection(wavelength, wave_str) -> None:
     assert all(table["VER_NUM"] == 8)
     assert table["T_START"][0] == table["T_START"].min()
     assert table["T_START"][1] <= obstime < table["T_STOP"][1]
+
+
+def test_correction_table_selection_newest_record() -> None:
+    # The JSOC can return a newer record of an epoch before the one it supersedes
+    newer = _select_epoch_from_correction_table(94 * u.angstrom, obstime, correction_table_local, 8)
+    newer["DATE"] = "2018-01-01T00:00:00.000"
+    newer["EFF_AREA"] *= 2
+    table = vstack([newer, correction_table_local])
+    selected = _select_epoch_from_correction_table(94 * u.angstrom, obstime, table, 8)
+    assert all(selected["EFF_AREA"] == newer["EFF_AREA"])
 
 
 def test_invalid_correction_table_input() -> None:

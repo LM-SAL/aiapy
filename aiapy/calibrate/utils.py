@@ -79,10 +79,6 @@ def get_correction_table(source="SSW") -> QTable:
     typically included in the SDO tree of an SSW installation in
     ``$SSW/sdo/aia/response/`` with filenames like ``aia_V*_response_table.txt``.
 
-    ``aia.response`` holds superseded records too, such as two records of each
-    94 Å epoch in version 10. From the JSOC, only the newest record, by
-    ``DATE``, of each channel, epoch and version is kept.
-
     Parameters
     ----------
     source: pathlib.Path, str
@@ -107,11 +103,7 @@ def get_correction_table(source="SSW") -> QTable:
         # identical because the PrimeKeys for this series are WAVE_STR
         # and T_START. Without the !1=1! the query only returns the
         # latest record for each unique combination of those keywords.
-        records = _get_data_from_jsoc(query="aia.response[][!1=1!]", key="**ALL**")
-        # NOTE: The query also returns records that a newer one of the same epoch and version supersedes.
-        newest_last = np.argsort(parse_time(records["DATE"].to_numpy(dtype=str)).jd, kind="stable")
-        records = records.iloc[newest_last].drop_duplicates(["WAVE_STR", "VER_NUM", "T_START"], keep="last")
-        table = QTable.from_pandas(records.sort_index())
+        table = QTable.from_pandas(_get_data_from_jsoc(query="aia.response[][!1=1!]", key="**ALL**"))
     elif isinstance(source, pathlib.Path | str):
         table = QTable(astropy.io.ascii.read(source))
     else:
@@ -173,6 +165,7 @@ def _select_epoch_from_correction_table(
     if wave == 4500:
         calibration_version = min(calibration_version, 3)
     table = table[table["VER_NUM"] == calibration_version]
+    table.sort("DATE", kind="stable")  # Newest records last; ties keep table order
     if len(table) == 0:
         msg = f"Correction table does not contain calibration for {channel:0.0f} and version {calibration_version}."
         raise ValueError(
@@ -190,8 +183,9 @@ def _select_epoch_from_correction_table(
         log.debug(
             f"Multiple valid epochs for {obstime}. Using the most recent one",
         )
-    # Create new table with only first and obstime epochs
-    return QTable(table[[0, i_epoch[-1]]])
+    # Create new table with only first and obstime epochs, the newest record of each
+    i_first = np.where(table["T_START"] == table["T_START"].min())[0]
+    return QTable(table[[i_first[-1], i_epoch[-1]]])
 
 
 def _download_pointing_table(directory=_download_dir):
