@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import astropy.io.ascii
 import astropy.units as u
 from astropy.table import QTable, vstack
 from astropy.tests.helper import assert_quantity_allclose
@@ -63,6 +64,27 @@ def test_correction_table(source) -> None:
     assert isinstance(table["T_STOP"], Time)
 
 
+def test_correction_table_jsoc_newest_record(monkeypatch) -> None:
+    # The JSOC query returns superseded records too, in no particular order
+    records = astropy.io.ascii.read(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
+    superseded = records[records["WAVE_STR"] == "94_THIN"][[0, 5]]
+    superseded["DATE"] = ["2017-01-01T00:00:00Z"] * 2
+    superseded["EFF_AREA"] *= 2
+    response = vstack([superseded[:1], records, superseded[1:]]).to_pandas()
+    monkeypatch.setattr(utils, "_get_data_from_jsoc", lambda **kwargs: response)  # NOQA: ARG005
+    table = get_correction_table("JSOC")
+    assert list(table["DATE"]) == list(records["DATE"])
+    assert_quantity_allclose(table["EFF_AREA"], records["EFF_AREA"] * u.cm**2)
+
+
+@pytest.mark.remote_data
+def test_correction_table_jsoc_one_record_per_epoch(jsoc_correction_table) -> None:
+    # A superseded record left in the table would be selected or not by its position
+    table = jsoc_correction_table
+    epochs = set(zip(table["WAVE_STR"], table["VER_NUM"], table["T_START"].isot, strict=True))
+    assert len(epochs) == len(table)
+
+
 @pytest.mark.parametrize(("wavelength", "wave_str"), [(94 * u.angstrom, "94_THIN"), (1600 * u.angstrom, "1600")])
 def test_correction_table_selection(wavelength, wave_str) -> None:
     table = _select_epoch_from_correction_table(wavelength, obstime, correction_table_local, 8)
@@ -74,29 +96,6 @@ def test_correction_table_selection(wavelength, wave_str) -> None:
     assert all(table["VER_NUM"] == 8)
     assert table["T_START"][0] == table["T_START"].min()
     assert table["T_START"][1] <= obstime < table["T_STOP"][1]
-
-
-@pytest.mark.parametrize("old_date", ["2017-01-01T00:00:00.000", "2017-01-01T00:00:00Z"])
-@pytest.mark.parametrize("old_first", [True, False])
-@pytest.mark.parametrize("epoch", [0, 1])
-def test_correction_table_selection_newest_record(epoch, old_first, old_date) -> None:
-    # The JSOC and SSW tables write DATE differently, and the order of duplicate records is arbitrary
-    expected = _select_epoch_from_correction_table(94 * u.angstrom, obstime, correction_table_local, 8)
-    old = QTable(expected[epoch : epoch + 1])
-    old["DATE"] = [old_date]
-    old["EFF_AREA"] *= 2
-    tables = [old, correction_table_local] if old_first else [correction_table_local, old]
-    table = _select_epoch_from_correction_table(94 * u.angstrom, obstime, vstack(tables), 8)
-    assert list(table["DATE"]) == list(expected["DATE"])
-    assert_quantity_allclose(table["EFF_AREA"], expected["EFF_AREA"])
-
-
-def test_correction_table_selection_without_date() -> None:
-    # DATE only chooses between records of one epoch, so tables built without it still work
-    expected = _select_epoch_from_correction_table(94 * u.angstrom, obstime, correction_table_local, 8)
-    without_date = correction_table_local[[name for name in correction_table_local.colnames if name != "DATE"]]
-    table = _select_epoch_from_correction_table(94 * u.angstrom, obstime, without_date, 8)
-    assert_quantity_allclose(table["EFF_AREA"], expected["EFF_AREA"])
 
 
 def test_invalid_correction_table_input() -> None:
@@ -203,7 +202,7 @@ def test_use_latest_version_in_correction_tables(channel, jsoc_correction_table,
 
 
 @pytest.mark.remote_data
-@pytest.mark.parametrize("time", ["2015-08-01", "2016-01-01", "2019-01-01", "2024-01-01"])
+@pytest.mark.parametrize("time", ["2012-06-01", "2013-06-01", "2015-08-01", "2019-01-01", "2024-01-01"])
 def test_use_newest_record_in_correction_tables(time, jsoc_correction_table, latest_ssw_correction_table) -> None:
     # JSOC holds two records of each 94 Å epoch in version 10 from 2011-10-06 on, and the newer is SSW's
     d_jsoc = degradation(94 * u.angstrom, Time(time), correction_table=jsoc_correction_table)
