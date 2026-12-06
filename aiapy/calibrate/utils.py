@@ -146,6 +146,10 @@ def _select_epoch_from_correction_table(
     Return correction table with only the first epoch and the epoch in which
     ``obstime`` falls and for only one given calibration version.
 
+    Where the table holds more than one record of an epoch, as ``aia.response``
+    at the JSOC does, the newest record, by ``DATE``, is used, or the last one
+    if the table has no ``DATE``.
+
     Parameters
     ----------
     channel : `~astropy.units.Quantity`
@@ -170,13 +174,17 @@ def _select_epoch_from_correction_table(
         raise ValueError(
             msg,
         )
+    # NOTE: aia.response at the JSOC holds two records of some epochs in one version, so keep the newest of each.
+    start = table["T_START"].jd
+    dates = parse_time(table["DATE"]).jd if "DATE" in table.colnames else np.zeros(len(table))
+    order = np.lexsort((dates, start))
+    table = table[order[np.append(np.diff(start[order]) != 0, True)]]
     # Select the epoch for the given observation time
     obstime_in_epoch = np.logical_and(obstime >= table["T_START"], obstime < table["T_STOP"])
     if not obstime_in_epoch.any():
         msg = f"No valid calibration epoch for {obstime}"
         raise ValueError(msg)
-    # NOTE: In some cases, there may be multiple entries for a single epoch. We want to
-    # use the most up-to-date one.
+    # NOTE: If epochs overlap, use the one that starts last.
     i_epoch = np.where(obstime_in_epoch)[0]
     if i_epoch.shape[0] > 1:
         log.debug(
