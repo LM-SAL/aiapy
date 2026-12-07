@@ -74,7 +74,8 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     registered : `~sunpy.map.sources.AIAMap` or `~sunpy.map.sources.sdo.HMIMap`
         A registered map with processing level 1.5.
     """
-    if smap.processing_level is None or smap.processing_level > 1:
+    # HMI headers have no LVL_NUM, so only a known level can show the image is already registered
+    if smap.processing_level is not None and smap.processing_level > 1:
         warnings.warn(
             "Image registration should only be applied to level 1 data",
             AIApyUserWarning,
