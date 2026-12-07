@@ -1,0 +1,1 @@
+Fixed a regression in v0.12.0 where `aiapy.calibrate.estimate_degradation` and the functions that call it could use a superseded record of an epoch in the JSOC correction table, which put the 94 Å degradation factor off by up to 8%.

@@ -15,7 +15,7 @@ import astropy.time
 import astropy.units as u
 from astropy.visualization import time_support
 
-from aiapy.calibrate import degradation
+from aiapy.calibrate import estimate_degradation
 from aiapy.calibrate.utils import get_correction_table
 
 # This lets you pass `astropy.time.Time` objects directly to matplotlib
@@ -61,14 +61,14 @@ now = astropy.time.Time.now()
 time_range = start_time + np.arange(0, (now - start_time).to(u.day).value, 7) * u.day
 
 ###############################################################################
-# Finally, we can use the `aiapy.calibrate.degradation` function to
+# Finally, we can use the `aiapy.calibrate.estimate_degradation` function to
 # compute the degradation for a particular channel and observation time.
 # This is modeled as the ratio of the effective area measured at a particular
 # calibration epoch over the uncorrected effective area with a polynomial
 # interpolation to the exact time.
 
 degradations = {
-    channel: degradation(channel, time_range, correction_table=correction_table) for channel in aia_channels
+    channel: estimate_degradation(channel, time_range, correction_table=correction_table) for channel in aia_channels
 }
 
 ###############################################################################
