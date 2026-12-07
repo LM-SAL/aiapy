@@ -102,12 +102,9 @@ aia_map_registered.plot(axes=ax)
 #
 # The data do not need double precision, so we first convert them to single
 # precision, which halves the size of the file.
-# We also remove the ``BLANK`` keyword, which marks missing pixels in integer
-# data and is not valid for floating point data.
 
 print(aia_map_registered.data.dtype)
 aia_map_single = sunpy.map.Map(aia_map_registered.data.astype(np.float32), aia_map_registered.meta)
-del aia_map_single.meta["blank"]
 
 ###############################################################################
 # Then we save the map as a compressed image by passing ``hdu_type`` to
