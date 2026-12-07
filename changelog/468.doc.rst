@@ -1,1 +1,1 @@
-The gallery no longer prints matplotlib objects, such as ``<matplotlib.legend.Legend object at 0x...>``, under the plots of an example.
+The gallery no longer prints matplotlib objects, such as ``<matplotlib.legend.Legend object at 0x...>``, or the object that ``astropy.visualization.time_support`` returns, under the plots of an example.

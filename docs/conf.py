@@ -203,8 +203,9 @@ sphinx_gallery_conf = {
     "matplotlib_animations": True,
     "default_thumb_file": PNG_ICON,
     "abort_on_example_error": False,
-    # Examples call plt.show() once, at the end, so earlier blocks end with a matplotlib object
-    "ignore_repr_types": r"matplotlib\.",
+    # Examples call plt.show() once, at the end, so earlier blocks end with a matplotlib object.
+    # astropy's time_support() also returns an object, which two examples leave at the end of a block.
+    "ignore_repr_types": r"matplotlib\.|astropy\.visualization\.",
     "plot_gallery": "True",
     "remove_config_comments": True,
     "doc_module": ("aiapy"),
