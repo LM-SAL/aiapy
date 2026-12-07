@@ -51,7 +51,7 @@ def get_source_spectra(source="solarsoft"):
 
     Parameters
     ----------
-    source : {"solarsoft", "chianti11"}, optional
+    source : `str`, optional
         ``"solarsoft"`` is the emissivity that SolarSoft uses, from ``aia_V9_fullemiss.genx``
         (CHIANTI 9.0.1), with each line moved to the nearest grid wavelength.
         ``"chianti11"`` is computed from CHIANTI 11.0.2 with fiasco, with each line shared
