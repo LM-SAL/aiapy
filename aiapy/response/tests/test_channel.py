@@ -140,11 +140,6 @@ def test_eve_correction(channel, source, eve_correction_truth) -> None:
     obstime = astropy.time.Time("2015-01-01T00:00:00", scale="utc")
     correction_table = get_correction_table(source=source)
     calibration_version = np.max(correction_table["VER_NUM"])
-    eve_correction = channel.eve_correction(
-        obstime, correction_table=correction_table, calibration_version=calibration_version
-    )
-    assert_quantity_allclose(eve_correction, eve_correction_truth)
-    # The channel's own correction table and version are the defaults
     channel.correction_table = correction_table
     channel.calibration_version = calibration_version
     assert_quantity_allclose(channel.eve_correction(obstime), eve_correction_truth)
@@ -205,7 +200,14 @@ def test_effective_area_obstime(channel) -> None:
     # the time-dependent degradation
     assert_quantity_allclose(channel.effective_area(obstime), channel.effective_area() * channel.degradation(obstime))
     assert channel.degradation(obstime).shape == ()
-    assert channel.degradation(astropy.time.Time([obstime, obstime])).shape == (2,)
+    # An array of times adds a leading time axis, with or without the EVE correction
+    obstimes = astropy.time.Time([obstime, obstime])
+    for include_eve_correction in (False, True):
+        channel.include_eve_correction = include_eve_correction
+        assert_quantity_allclose(channel.degradation(obstimes), channel.degradation(obstime))
+        assert channel.degradation(obstimes).shape == (2,)
+        assert_quantity_allclose(channel.effective_area(obstimes)[1], channel.effective_area(obstime))
+        assert channel.wavelength_response(obstime=obstimes).shape == (2, *channel.wavelength.shape)
 
 
 @pytest.mark.parametrize(

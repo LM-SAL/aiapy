@@ -71,9 +71,9 @@ class Channel(AbstractChannel):
         If not specified, the latest version is fetched from SSW.
     calibration_version : `int`, optional
         The version of the calibration to use when calculating the
-        degradation. By default, this is the most recent version available
-        from JSOC. If you are using a specific calibration response file,
-        you may need to specify this according to the version in that file.
+        degradation. Defaults to the latest version defined in aiapy
+        (``aiapy.calibrate.utils.LATEST_CORRECTION_VERSION``). If you pass
+        your own correction table, give a version that the table holds.
 
     Examples
     --------
@@ -316,7 +316,7 @@ class Channel(AbstractChannel):
         return LATEST_CORRECTION_VERSION if self.calibration_version is None else self.calibration_version
 
     @u.quantity_input
-    def eve_correction(self, obstime=None, correction_table=None, calibration_version=None) -> u.dimensionless_unscaled:
+    def eve_correction(self, obstime=None) -> u.dimensionless_unscaled:
         r"""
         Correct effective area to give good agreement with full-disk EVE data.
 
@@ -343,12 +343,6 @@ class Channel(AbstractChannel):
         obstime : `~astropy.time.Time`, optional
             The time of the observation.
             Defaults to the first calibration epoch.
-        correction_table : `astropy.table.QTable`, optional
-            Table of correction parameters.
-            Defaults to the ``correction_table`` of this channel.
-        calibration_version : `int`, optional
-            The version of the correction table to use.
-            Defaults to the ``calibration_version`` of this channel.
 
         Returns
         -------
@@ -359,10 +353,7 @@ class Channel(AbstractChannel):
         aiapy.calibrate.utils.get_correction_table
         """
         table = _select_epoch_from_correction_table(
-            self.channel,
-            obstime,
-            self._correction_table if correction_table is None else correction_table,
-            calibration_version=self._calibration_version if calibration_version is None else calibration_version,
+            self.channel, obstime, self._correction_table, calibration_version=self._calibration_version
         )
         # NOTE: Explicitly interpolating to the pristine (time-independent,
         # crosstalk-free) effective area since this correction is part of the
@@ -394,12 +385,13 @@ class Channel(AbstractChannel):
         Parameters
         ----------
         obstime : `~astropy.time.Time`, optional
-            The time of the observation. If `None` (the default), only
-            :math:`C_e` at the first calibration epoch is applied.
+            The time, or times, of the observation. If `None` (the default),
+            only :math:`C_e` at the first calibration epoch is applied.
 
         Returns
         -------
         `~astropy.units.Quantity`
+            With the shape of ``obstime``.
 
         See Also
         --------
@@ -415,7 +407,9 @@ class Channel(AbstractChannel):
             calibration_version=self._calibration_version,
         ).reshape(obstime.shape)
         if self.include_eve_correction:
-            degradation = degradation * self.eve_correction(obstime)
+            # One epoch lookup for each time, as in estimate_degradation
+            eve = u.Quantity([self.eve_correction(t) for t in obstime.ravel()])
+            degradation = degradation * eve.reshape(obstime.shape)
         return degradation
 
     @property
@@ -492,8 +486,9 @@ class Channel(AbstractChannel):
         Parameters
         ----------
         obstime : `~astropy.time.Time`, optional
-            The time of the observation. If `None` (the default), no
+            The time, or times, of the observation. If `None` (the default), no
             time-dependent degradation is applied.
+            An array of times adds a leading time axis to the result.
 
         See Also
         --------
@@ -505,4 +500,4 @@ class Channel(AbstractChannel):
         # NOTE: The nominal channel's time-dependent degradation is applied to
         # the total (nominal + crosstalk) effective area since the postflight
         # cross-calibration is done on the whole channel including crosstalk.
-        return effective_area * self.degradation(obstime=obstime)
+        return effective_area * self.degradation(obstime=obstime)[..., np.newaxis]
