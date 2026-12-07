@@ -85,6 +85,16 @@ def test_correction_table_selection_newest_record() -> None:
     assert all(selected["EFF_AREA"] == newer["EFF_AREA"])
 
 
+def test_correction_table_selection_without_obstime() -> None:
+    # With no obstime the first epoch is selected, even when its record is not the oldest one
+    table = correction_table_local.copy()
+    rows = (table["WAVE_STR"] == "94_THIN") & (table["VER_NUM"] == 8)
+    first_start = table["T_START"][rows].min()
+    table["DATE"][rows & (table["T_START"] == first_start)] = "2030-01-01T00:00:00.000"
+    selected = _select_epoch_from_correction_table(94 * u.angstrom, None, table, 8)
+    assert all(selected["T_START"] == first_start)
+
+
 def test_invalid_correction_table_input() -> None:
     with pytest.raises(ValueError, match="source must be a file path, 'JSOC' or 'SSW', not -1"):
         get_correction_table(source=-1)
