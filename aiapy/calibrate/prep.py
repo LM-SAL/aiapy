@@ -122,7 +122,7 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     # Reprojection retains only WCS metadata.
     new_meta = copy.deepcopy(smap.meta)
     # Identity matrices are omitted from WCS headers, so remove the old matrix.
-    for key in ("crota1", "crota2", "pc1_1", "pc1_2", "pc2_1", "pc2_2", "cd1_1", "cd1_2", "cd2_1", "cd2_2"):
+    for key in ("crota2", "pc1_1", "pc1_2", "pc2_1", "pc2_2"):
         new_meta.pop(key, None)
     # Keep the input's times; reprojection rewrites them from the reference date.
     new_meta.update({k: v for k, v in smap_l15.meta.items() if not k.startswith(("date", "mjd"))})
