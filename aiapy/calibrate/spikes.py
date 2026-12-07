@@ -162,7 +162,8 @@ def fetch_spikes(smap, *, as_coords=False):
     # If this is a cutout, need to transform the full-frame pixel
     # coordinates into the cutout pixel coordinates and then only select
     # those in the FOV of the cutout
-    if not all(d == (s * u.pixel) for d, s in zip(smap.dimensions, shape_full_frame, strict=True)):
+    ny, nx = smap.data.shape
+    if (ny, nx) != tuple(shape_full_frame):
         # Construct WCS for full frame
         wcs_full_frame = copy.deepcopy(smap.wcs)
         wcs_full_frame.wcs.crval = np.array([0.0, 0.0])
@@ -173,20 +174,12 @@ def fetch_spikes(smap, *, as_coords=False):
         wcs_full_frame.wcs.crpix = np.array([smap.meta["x0_mp"], smap.meta["y0_mp"]]) + 1
         # Translate pixel coordinates from full-frame to cutout
         x_coords, y_coords = pixel_to_pixel(wcs_full_frame, smap.wcs, x_coords, y_coords)
-        # Find those indices which are still in the FOV
-        match = np.where(
-            np.logical_and(
-                np.logical_and(x_coords >= 0, y_coords >= 0),
-                np.logical_and(
-                    x_coords < smap.dimensions.x.value,
-                    y_coords < smap.dimensions.y.value,
-                ),
-            ),
-        )
-        x_coords = x_coords[match]
-        y_coords = y_coords[match]
-        values = values[match]
+        # Round first, as round-off puts a spike beside the edge a hair inside or outside the cutout
+        x_coords, y_coords = np.round(x_coords), np.round(y_coords)
+        # Keep the spikes inside the cutout
+        inside = (x_coords >= 0) & (y_coords >= 0) & (x_coords < nx) & (y_coords < ny)
+        x_coords, y_coords, values = x_coords[inside], y_coords[inside], values[inside]
     coords = PixelPair(x_coords * u.pixel, y_coords * u.pixel)
     if as_coords:
-        coords = smap.pixel_to_world(*coords)
+        coords = smap.wcs.pixel_to_world(x_coords, y_coords)
     return coords, values

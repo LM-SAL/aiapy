@@ -2,6 +2,7 @@ import pytest
 
 import astropy.units as u
 
+from aiapy.utils import telescope_number
 from aiapy.utils.decorators import _all_channels, validate_channel
 
 
@@ -15,9 +16,17 @@ def test_valid_channel(channel) -> None:
     assert identity(channel) == channel
 
 
-@pytest.mark.parametrize("channel", [c.to(u.nm) for c in _all_channels])
+@pytest.mark.parametrize("channel", _all_channels)
 def test_valid_channel_equivalent_unit(channel) -> None:
-    assert identity(channel) == channel
+    # The function gets the channel in Angstrom, whatever unit it was given in
+    result = identity(channel.to(u.nm))
+    assert result == channel
+    assert result.unit == u.angstrom
+
+
+def test_equivalent_unit_in_channel_lookup() -> None:
+    # 17.1 nm is not exactly 171 Angstrom as a float, and the lookup is keyed by 171 Angstrom
+    assert telescope_number(17.1 * u.nm) == 3
 
 
 @pytest.mark.parametrize("channel", [1 * u.angstrom, 195 * u.angstrom, 94 * u.s, 94, "94", None])

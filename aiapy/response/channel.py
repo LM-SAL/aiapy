@@ -364,7 +364,7 @@ class Channel(AbstractChannel):
         where :math:`C_e(t)` is the EVE cross-calibration correction factor
         from `eve_correction`, applied when ``include_eve_correction`` is true,
         and :math:`C_d(t)` is the time-varying telescope degradation computed
-        by `aiapy.calibrate.degradation`. The time-independent pre-flight
+        by `aiapy.calibrate.estimate_degradation`. The time-independent pre-flight
         contamination model :math:`D_c(\lambda)` (Section 2.1.6 of :cite:t:`boerner2012`)
         is part of the static effective area, see `effective_area`.
 
@@ -380,12 +380,12 @@ class Channel(AbstractChannel):
 
         See Also
         --------
-        aiapy.calibrate.degradation
+        aiapy.calibrate.estimate_degradation
         """
         if obstime is None:
             return self.eve_correction() if self.include_eve_correction else u.Quantity(1.0)
         obstime = parse_time(obstime)
-        degradation = aiapy.calibrate.degradation(
+        degradation = aiapy.calibrate.estimate_degradation(
             self.channel,
             obstime,
             correction_table=self._correction_table,
