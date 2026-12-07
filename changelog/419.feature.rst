@@ -1,0 +1,1 @@
+``degradation``, ``effective_area`` and ``wavelength_response`` of `aiapy.response.Channel` accept an array of times, which adds a leading time axis to the result.
