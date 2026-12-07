@@ -33,7 +33,7 @@ __all__ = [
     "LATEST_CORRECTION_VERSION",
     "get_correction_table",
     "get_error_table",
-    "get_leak_table",
+    "get_light_leak_table",
     "get_pointing_table",
 ]
 
@@ -57,7 +57,7 @@ _URL_HASH_CORRECTION_TABLE = {
 _URL_HASH_CORRECTION_TABLE["latest"] = _URL_HASH_CORRECTION_TABLE[LATEST_CORRECTION_VERSION]
 _URL_HASH_ERROR_TABLE["latest"] = _URL_HASH_ERROR_TABLE[3]
 # The leak table is generated and published by the paper that measures the leak
-_URL_HASH_LEAK_TABLE = (
+_URL_HASH_LIGHT_LEAK_TABLE = (
     ["https://github.com/roytsmart/aia-94-leak-paper/releases/download/leak-table-v2/aia_V2_leak_table.ecsv"],
     "36a70188f5b4a5dda6fa067e770571c64ee44b52f11ba503a96a5ad42cf486d0",
 )
@@ -73,9 +73,9 @@ def _fetch_error_table_latest():
     return manager.get("error_table_latest")
 
 
-@manager.require("leak_table_latest", *_URL_HASH_LEAK_TABLE)
-def _fetch_leak_table_latest():
-    return manager.get("leak_table_latest")
+@manager.require("light_leak_table_latest", *_URL_HASH_LIGHT_LEAK_TABLE)
+def _fetch_light_leak_table_latest():
+    return manager.get("light_leak_table_latest")
 
 
 def get_correction_table(source="SSW") -> QTable:
@@ -363,12 +363,12 @@ def get_error_table(source="SSW") -> QTable:
     return error_table
 
 
-def get_leak_table(source=None) -> QTable:
+def get_light_leak_table(source=None) -> QTable:
     """
     Return the table of the visible light that leaks into the 94 Å channel.
 
     Each row holds the leak through one focal-plane filter (``WAVE_STR``)
-    from ``T_START`` to ``T_STOP``, in the terms `aiapy.calibrate.leak`
+    from ``T_START`` to ``T_STOP``, in the terms `aiapy.calibrate.light_leak`
     describes.
 
     Parameters
@@ -384,8 +384,8 @@ def get_leak_table(source=None) -> QTable:
 
     See Also
     --------
-    aiapy.calibrate.leak
+    aiapy.calibrate.light_leak
     """
     if source is None:
-        source = _fetch_leak_table_latest()
+        source = _fetch_light_leak_table_latest()
     return QTable.read(source, format="ascii.ecsv")

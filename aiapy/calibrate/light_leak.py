@@ -8,9 +8,9 @@ import scipy.special
 import astropy.units as u
 from astropy.coordinates import SkyCoord
 
-from aiapy.calibrate.utils import get_leak_table
+from aiapy.calibrate.utils import get_light_leak_table
 
-__all__ = ["leak", "subtract_leak"]
+__all__ = ["correct_light_leak", "light_leak"]
 
 # Gauss-Legendre nodes of the integral over the disk in _wing
 _NODES = 64
@@ -20,7 +20,7 @@ _STEP = 1e-3
 _REACH = 10
 
 
-def leak(smap, *, leak_table=None, version=None):
+def light_leak(smap, *, light_leak_table=None, version=None):
     r"""
     Calculate the visible light that leaks into an AIA image.
 
@@ -40,16 +40,16 @@ def leak(smap, *, leak_table=None, version=None):
     :math:`L` is in DN/s of level 1; for a map in DN, it is multiplied by the
     exposure time.
 
-    The leak is visible light, not EUV, so subtract it (`subtract_leak`)
+    The leak is visible light, not EUV, so subtract it (`correct_light_leak`)
     before correcting for degradation (`aiapy.calibrate.correct_degradation`).
 
     Parameters
     ----------
     smap : `~sunpy.map.sources.AIAMap`
         Map of the 94 Å channel.
-    leak_table : `~astropy.table.QTable`, optional
+    light_leak_table : `~astropy.table.QTable`, optional
         Table of the leak.
-        Defaults to None, which uses the table returned by `aiapy.calibrate.utils.get_leak_table`.
+        Defaults to None, which uses the table returned by `aiapy.calibrate.utils.get_light_leak_table`.
     version : `int`, optional
         The version of the table, ``VER_NUM``.
         Defaults to None, which uses the highest version in the table.
@@ -69,15 +69,15 @@ def leak(smap, *, leak_table=None, version=None):
 
     See Also
     --------
-    subtract_leak
-    aiapy.calibrate.utils.get_leak_table
+    correct_light_leak
+    aiapy.calibrate.utils.get_light_leak_table
     """
-    if leak_table is None:
-        leak_table = get_leak_table()
+    if light_leak_table is None:
+        light_leak_table = get_light_leak_table()
     wave_str = smap.meta.get("wave_str", f"{smap.wavelength.to_value(u.angstrom):.0f}_THIN")
-    rows = leak_table[leak_table["WAVE_STR"] == wave_str]
+    rows = light_leak_table[light_leak_table["WAVE_STR"] == wave_str]
     if len(rows) == 0:
-        msg = f"The leak table has no rows for {wave_str}, only for {', '.join(sorted(set(leak_table['WAVE_STR'])))}."
+        msg = f"The leak table has no rows for {wave_str}, only for {', '.join(sorted(set(light_leak_table['WAVE_STR'])))}."
         raise ValueError(msg)
     if version is None:
         version = np.max(rows["VER_NUM"])
@@ -112,7 +112,7 @@ def leak(smap, *, leak_table=None, version=None):
     return smap._new_instance(image.to_value(smap.unit), smap.meta, plot_settings=smap.plot_settings)
 
 
-def subtract_leak(smap, *, leak_table=None, version=None):
+def correct_light_leak(smap, *, light_leak_table=None, version=None):
     """
     Subtract the visible light that leaks into an AIA image.
 
@@ -120,9 +120,9 @@ def subtract_leak(smap, *, leak_table=None, version=None):
     ----------
     smap : `~sunpy.map.sources.AIAMap`
         Map of the 94 Å channel.
-    leak_table : `~astropy.table.QTable`, optional
+    light_leak_table : `~astropy.table.QTable`, optional
         Table of the leak.
-        Defaults to None, which uses the table returned by `aiapy.calibrate.utils.get_leak_table`.
+        Defaults to None, which uses the table returned by `aiapy.calibrate.utils.get_light_leak_table`.
     version : `int`, optional
         The version of the table, ``VER_NUM``.
         Defaults to None, which uses the highest version in the table.
@@ -134,9 +134,9 @@ def subtract_leak(smap, *, leak_table=None, version=None):
 
     See Also
     --------
-    leak
+    light_leak
     """
-    return smap - leak(smap, leak_table=leak_table, version=version).quantity
+    return smap - light_leak(smap, light_leak_table=light_leak_table, version=version).quantity
 
 
 def _wing(r, limb_darkening, sigma):

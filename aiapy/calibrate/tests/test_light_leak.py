@@ -7,8 +7,8 @@ from astropy.coordinates import SkyCoord
 from astropy.table import QTable
 from astropy.tests.helper import assert_quantity_allclose
 
-from aiapy.calibrate import leak, subtract_leak
-from aiapy.calibrate.utils import get_leak_table
+from aiapy.calibrate import correct_light_leak, light_leak
+from aiapy.calibrate.utils import get_light_leak_table
 from aiapy.tests.helpers import make_aia_map
 
 OBSTIME = "2026-12-03T18:00:00"
@@ -21,7 +21,7 @@ LEAK_THICK = [0.0149448755, 0.0145570754, 0.0133255777, 0.010718702, 0.002018359
 
 
 @pytest.fixture
-def leak_table():
+def light_leak_table():
     # The rows of version 2 of the table that hold OBSTIME
     return QTable(
         {
@@ -54,28 +54,28 @@ def leak_map(*, obstime=OBSTIME, wave_str="94_THIN", flat_rec=FLAT_THIN, **kwarg
 @pytest.mark.parametrize(
     ("wave_str", "flat_rec", "expected"), [("94_THIN", FLAT_THIN, LEAK_THIN), ("94_THICK", FLAT_THICK, LEAK_THICK)]
 )
-def test_leak(leak_table, wave_str, flat_rec, expected) -> None:
-    result = leak(leak_map(wave_str=wave_str, flat_rec=flat_rec), leak_table=leak_table)
+def test_light_leak(light_leak_table, wave_str, flat_rec, expected) -> None:
+    result = light_leak(leak_map(wave_str=wave_str, flat_rec=flat_rec), light_leak_table=light_leak_table)
     assert_quantity_allclose(result.quantity[0, 5:], expected, rtol=1e-6)
     np.testing.assert_allclose(result.data[0, :6], result.data[0, 5:][::-1])
 
 
-def test_leak_in_dn(leak_table) -> None:
+def test_light_leak_in_dn(light_leak_table) -> None:
     # A map in DN gets the leak over its exposure
-    result = leak(leak_map(unit=u.DN, exptime=2.9), leak_table=leak_table)
+    result = light_leak(leak_map(unit=u.DN, exptime=2.9), light_leak_table=light_leak_table)
     assert_quantity_allclose(result.quantity[0, 5:], LEAK_THIN * 2.9 * u.s, rtol=1e-6)
 
 
-def test_leak_without_wave_str(leak_table) -> None:
+def test_light_leak_without_wave_str(light_leak_table) -> None:
     # Without WAVE_STR or FLAT_REC, the map is taken to be through the thin filter and not checked against a flat field
     smap = leak_map(flat_rec=None)
     del smap.meta["wave_str"]
-    assert_quantity_allclose(leak(smap, leak_table=leak_table).quantity[0, 5:], LEAK_THIN, rtol=1e-6)
+    assert_quantity_allclose(light_leak(smap, light_leak_table=light_leak_table).quantity[0, 5:], LEAK_THIN, rtol=1e-6)
 
 
-def test_subtract_leak(leak_table) -> None:
+def test_correct_light_leak(light_leak_table) -> None:
     smap = leak_map()
-    result = subtract_leak(smap, leak_table=leak_table)
+    result = correct_light_leak(smap, light_leak_table=light_leak_table)
     assert_quantity_allclose(result.quantity[0, 5:], smap.quantity[0, 5:] - LEAK_THIN, rtol=1e-6)
 
 
@@ -87,17 +87,17 @@ def test_subtract_leak(leak_table) -> None:
         ({"flat_rec": "aia.flatfield[:#800]"}, r"a newer version of the table is needed"),
     ],
 )
-def test_leak_raises(leak_table, kwargs, match) -> None:
+def test_light_leak_raises(light_leak_table, kwargs, match) -> None:
     with pytest.raises(ValueError, match=match):
-        leak(leak_map(**kwargs), leak_table=leak_table)
+        light_leak(leak_map(**kwargs), light_leak_table=light_leak_table)
 
 
-def test_get_leak_table_from_file(leak_table, tmp_path) -> None:
-    path = tmp_path / "leak_table.ecsv"
-    leak_table.write(path)
-    table = get_leak_table(path)
-    assert table.colnames == leak_table.colnames
-    assert_quantity_allclose(table["LEAK"], leak_table["LEAK"])
+def test_get_light_leak_table_from_file(light_leak_table, tmp_path) -> None:
+    path = tmp_path / "light_leak_table.ecsv"
+    light_leak_table.write(path)
+    table = get_light_leak_table(path)
+    assert table.colnames == light_leak_table.colnames
+    assert_quantity_allclose(table["LEAK"], light_leak_table["LEAK"])
 
 
 @pytest.mark.remote_data
@@ -109,8 +109,8 @@ def test_get_leak_table_from_file(leak_table, tmp_path) -> None:
         (OBSTIME, LEAK_THIN.value),
     ],
 )
-def test_get_leak_table(obstime, expected) -> None:
-    table = get_leak_table()
+def test_get_light_leak_table(obstime, expected) -> None:
+    table = get_light_leak_table()
     assert set(table["WAVE_STR"]) == {"94_THIN", "94_THICK"}
-    result = leak(leak_map(obstime=obstime, flat_rec=None), leak_table=table)
+    result = light_leak(leak_map(obstime=obstime, flat_rec=None), light_leak_table=table)
     assert_quantity_allclose(result.quantity[0, 5:], expected * u.DN / u.s, rtol=1e-6)
