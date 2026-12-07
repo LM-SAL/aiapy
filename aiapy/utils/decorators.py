@@ -46,13 +46,15 @@ def validate_channel(argument, *, valid_channels="all"):
             all_args = sig.bind(*args, **kwargs)
             channel = all_args.arguments[argument]
             try:
-                is_valid = isinstance(channel, u.Quantity) and any(u.isclose(channel, c) for c in valid_channels)
+                match = [c for c in valid_channels if u.isclose(channel, c)] if isinstance(channel, u.Quantity) else []
             except u.UnitsError:
-                is_valid = False
-            if not is_valid:
+                match = []
+            if not match:
                 msg = f'channel "{channel}" not in list of valid channels: {valid_channels}.'
                 raise ValueError(msg)
-            return function(*args, **kwargs)
+            # Pass the valid channel on, as functions look it up in tables keyed by its exact value in Angstrom
+            all_args.arguments[argument] = match[0]
+            return function(*all_args.args, **all_args.kwargs)
 
         return inner
 
