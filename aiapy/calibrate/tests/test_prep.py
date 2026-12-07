@@ -59,7 +59,8 @@ def test_register(lvl_15_map, tmp_path) -> None:
     for smap in (lvl_15_map, Map(filename)):
         assert smap.data.shape == tuple(detector_dimensions().to_value(u.pix))
         assert_quantity_allclose(smap.reference_pixel, (u.Quantity(smap.dimensions) - 1 * u.pix) / 2)
-        assert_quantity_allclose(smap.scale, [0.6, 0.6] * u.arcsec / u.pix)
+        # Exactly 0.6 arcsec, without round-off from a conversion through degrees
+        assert smap.meta["cdelt1"] == smap.meta["cdelt2"] == 0.6
         assert smap.meta["cunit1"] == smap.meta["cunit2"] == "arcsec"
         np.testing.assert_allclose(smap.rotation_matrix, np.identity(2))
         assert smap.meta["lvl_num"] == 1.5

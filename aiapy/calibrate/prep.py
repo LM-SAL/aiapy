@@ -122,15 +122,13 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
         new_meta.pop(key, None)
     # Keep the input's times; reprojection rewrites them from the reference date.
     new_meta.update({k: v for k, v in smap_l15.meta.items() if not k.startswith(("date", "mjd"))})
-    # WCS serializes in degrees; keep the arcsec units of AIA headers.
-    for key in ("cdelt1", "cdelt2", "crval1", "crval2"):
-        new_meta[key] = (new_meta[key] * u.Unit(new_meta[f"cunit{key[-1]}"])).to_value(u.arcsec)
-    new_meta.update({"cunit1": "arcsec", "cunit2": "arcsec"})
+    # WCS serializes in degrees and loses digits; keep the target grid's arcsec values, as AIA headers use.
+    new_meta.update({key: header[key] for key in ("cdelt1", "cdelt2", "crval1", "crval2", "cunit1", "cunit2")})
     new_meta.update(
         {
             "naxis1": data.shape[1],
             "naxis2": data.shape[0],
-            "r_sun": (smap.rsun_obs / smap_l15.scale.axis1).to_value(u.pix),
+            "r_sun": smap.rsun_obs.to_value(u.arcsec) / header["cdelt1"],
             "lvl_num": 1.5,
             "bitpix": -8 * data.dtype.itemsize,
         }
