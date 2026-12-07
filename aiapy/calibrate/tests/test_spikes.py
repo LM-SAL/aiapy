@@ -99,6 +99,19 @@ def test_cutout_edges(monkeypatch) -> None:
     np.testing.assert_array_equal(respike(cutout).data, expected)
 
 
+def test_fetch_spikes_as_coords(monkeypatch) -> None:
+    # A spike at pixel (3, 5) of a cutout that starts at the first pixel of the full frame
+    cutout = make_aia_map(
+        np.zeros((8, 8)), 193, level=1, nspikes=1, crpix1=2048.5, crpix2=2048.5, x0_mp=2047.5, y0_mp=2047.5
+    )
+    monkeypatch.setattr("aiapy.calibrate.spikes._get_data_from_jsoc", lambda *_, **__: {"spikes": ["/spikes.fits"]})
+    monkeypatch.setattr("aiapy.calibrate.spikes.fits.getdata", lambda _: np.array([[5 * 4096 + 3], [7]]))
+    coords, values = fetch_spikes(cutout, as_coords=True)
+    assert isinstance(coords, SkyCoord)
+    np.testing.assert_allclose(cutout.wcs.world_to_pixel(coords), [[3], [5]], atol=1e-6)
+    np.testing.assert_array_equal(values, [7])
+
+
 @pytest.mark.parametrize(
     ("key", "value", "error", "match"),
     [

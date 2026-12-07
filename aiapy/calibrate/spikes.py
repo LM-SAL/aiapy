@@ -192,5 +192,5 @@ def fetch_spikes(smap, *, as_coords=False):
         values = values[match]
     coords = PixelPair(x_coords * u.pixel, y_coords * u.pixel)
     if as_coords:
-        coords = smap.pixel_to_world(*coords)
+        coords = smap.wcs.pixel_to_world(x_coords, y_coords)
     return coords, values
