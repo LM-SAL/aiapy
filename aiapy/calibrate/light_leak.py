@@ -89,12 +89,12 @@ def estimate_light_leak(smap, *, light_leak_table=None):
         raise ValueError(msg)
     amplitude = row["LEAK"] * (1 + (row["LEAK_P1"] * (time - row["T_START"]).to(u.day)).to_value(u.one))
     # Distance from disk center in pixels, as the leak was fit, which is much faster than the coordinates of every pixel
-    center = smap.world_to_pixel(SkyCoord(0 * u.arcsec, 0 * u.arcsec, frame=smap.coordinate_frame))
+    center_x, center_y = smap.wcs.world_to_pixel(SkyCoord(0 * u.arcsec, 0 * u.arcsec, frame=smap.coordinate_frame))
     rsun_obs = smap.rsun_obs.to_value(u.arcsec)
     y, x = np.ogrid[: smap.data.shape[0], : smap.data.shape[1]]
     r = np.hypot(
-        (x - center.x.to_value(u.pix)) * smap.scale.axis1.to_value(u.arcsec / u.pix) / rsun_obs,
-        (y - center.y.to_value(u.pix)) * smap.scale.axis2.to_value(u.arcsec / u.pix) / rsun_obs,
+        (x - center_x) * smap.scale.axis1.to_value(u.arcsec / u.pix) / rsun_obs,
+        (y - center_y) * smap.scale.axis2.to_value(u.arcsec / u.pix) / rsun_obs,
     )
     limb = row["LIMB"]
     eta = row["PSF_ETA"]
