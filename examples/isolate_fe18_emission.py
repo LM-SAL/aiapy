@@ -9,8 +9,9 @@ subtracts the warm contribution using 171 Å and 193 Å images.
 
 .. warning::
 
-    These fixed coefficients were fitted to 2010 March 22 observations. They
-    may not suit other dates or calibrations; check the warm estimate for your data.
+    The default coefficients were fitted to 2010 March 22 observations. They
+    may not suit other dates or calibrations; check the warm estimate for your data,
+    and pass your own ``coefficients`` if it is off.
 """
 
 import matplotlib.pyplot as plt

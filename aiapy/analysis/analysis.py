@@ -17,7 +17,7 @@ _FE18_INTENSITY_SCALE = 0.39
 _FE18_COMPOSITE_LIMIT = 30.0
 
 
-def isolate_fe18_intensity(map_1, map_2, map_3):
+def isolate_fe18_intensity(map_1, map_2, map_3, *, coefficients=_FE18_COEFFICIENTS):
     r"""
     Estimate Fe XVIII 93.9 Å emission in AIA 94 Å observations.
 
@@ -26,9 +26,9 @@ def isolate_fe18_intensity(map_1, map_2, map_3):
 
     .. warning::
 
-        These fixed coefficients were fitted to 2010 March 22 observations.
+        The default coefficients were fitted to 2010 March 22 observations.
         They may not suit other dates or calibrations; check the warm estimate
-        for your data.
+        for your data, and pass your own ``coefficients`` if it is off.
 
     Parameters
     ----------
@@ -37,6 +37,10 @@ def isolate_fe18_intensity(map_1, map_2, map_3):
         Correcting them for degradation first is recommended.
         They must share a pixel grid and be close enough in time for the source.
         Units, wavelengths, and dimensions are checked; alignment and times are not.
+    coefficients : sequence of `float`, optional
+        The coefficients :math:`a_i` of the polynomial below, in ascending
+        order of power and of any number. Defaults to those of :cite:t:`warren2012`.
+        The other constants of the fit stay as given below.
 
     Returns
     -------
@@ -54,7 +58,7 @@ def isolate_fe18_intensity(map_1, map_2, map_3):
         \left[\frac{f I_{171} + (1 - f) I_{193}}{116.54 \, \mathrm{DN/s}}\right]^i
 
     where :math:`a = [-7.31\times10^{-2}, 9.75\times10^{-1}, 9.90\times10^{-2},
-    -2.84\times10^{-3}]`, :math:`f = 0.31`, and 0.39 and 116.54 DN/s are the
+    -2.84\times10^{-3}]` by default, :math:`f = 0.31`, and 0.39 and 116.54 DN/s are the
     median intensities of the 94 Å and composite fit images. The scaled
     composite intensity is capped at 30 because brighter fit data are sparse.
     Normalize each input by its exposure time, e.g. ``smap / smap.exposure_time``.
@@ -87,7 +91,7 @@ def isolate_fe18_intensity(map_1, map_2, map_3):
         raise ValueError(msg)
     composite = (_FE18_MIXTURE_WEIGHT * m_171.data + (1 - _FE18_MIXTURE_WEIGHT) * m_193.data) / _FE18_COMPOSITE_SCALE
     composite = np.minimum(composite, _FE18_COMPOSITE_LIMIT)
-    warm = _FE18_INTENSITY_SCALE * np.polynomial.polynomial.polyval(composite, _FE18_COEFFICIENTS)
+    warm = _FE18_INTENSITY_SCALE * np.polynomial.polynomial.polyval(composite, coefficients)
     result = m_94 - warm * m_94.unit
     masks = [np.broadcast_to(smap.mask, m_94.data.shape) for smap in (m_94, m_171, m_193) if smap.mask is not None]
     if masks:

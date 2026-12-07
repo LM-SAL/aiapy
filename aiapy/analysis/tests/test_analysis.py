@@ -45,6 +45,13 @@ def test_isolate_fe18_intensity(order) -> None:
         np.testing.assert_array_equal(smap.data, before)
 
 
+def test_coefficients_replace_the_default_fit() -> None:
+    # A composite of 1 and the line a = (0, 1) give a warm estimate of the intensity scale, 0.39 DN/s
+    maps = [make_aia_map(np.full((2, 2), value), w) for value, w in ((10.0, 94), (116.54, 171), (116.54, 193))]
+    result = isolate_fe18_intensity(*maps, coefficients=(0, 1))
+    assert_quantity_allclose(result.quantity, 9.61 * u.DN / u.s)
+
+
 def test_composite_intensity_is_limited() -> None:
     """
     Cap the scaled composite at 30.
