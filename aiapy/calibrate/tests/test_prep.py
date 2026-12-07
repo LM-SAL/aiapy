@@ -109,14 +109,18 @@ def test_register_hmi_on_aia_grid(hmi_map) -> None:
     assert_contains_input(hmi_map, registered)
 
 
-@pytest.mark.parametrize("matrix", ["pc", "crota"])
+@pytest.mark.parametrize("matrix", ["pc", "cd", "crota"])
 def test_register_wcs_metadata(small_aia_map, matrix) -> None:
     meta = small_aia_map.meta.copy()
+    rotation = small_aia_map.rotation_matrix
+    for key in ("pc1_1", "pc1_2", "pc2_1", "pc2_2"):
+        meta.pop(key, None)
     if matrix == "crota":
-        # Level 1 headers give the rotation as CROTA2; the synthetic map has it as a PC matrix
-        for key in ("pc1_1", "pc1_2", "pc2_1", "pc2_2"):
-            del meta[key]
         meta["crota2"] = 23
+    else:
+        for i in range(2):
+            for j in range(2):
+                meta[f"{matrix}{i + 1}_{j + 1}"] = rotation[i, j] * (0.6 if matrix == "cd" else 1)
     smap = Map(small_aia_map.data, meta)
     original_meta = smap.meta.copy()
     original_data = smap.data.copy()
