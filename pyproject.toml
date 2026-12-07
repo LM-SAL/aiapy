@@ -48,7 +48,6 @@ keywords = [
 all = ["aiapy"]
 performance = ["jax>=0.4.34"]
 performance_nvidia = ["jax[cuda13]>=0.4.34"]
-performance_mac = ["jax-metal>=0.1.1; sys_platform == 'darwin'"]
 tests = [
   "pytest>=8.3.4",
   "pytest-doctestplus>=1.3.0",
