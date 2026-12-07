@@ -157,6 +157,15 @@ def test_update_effective_area(aia_171_test_map) -> None:
     assert updated.meta["eff_area"] != 3.46641
 
 
+def test_effective_area_without_correction_table(aia_171_test_map, monkeypatch) -> None:
+    # With no table given, each function downloads one; the version 8 file stands in for the download
+    correction_table = get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
+    monkeypatch.setattr("aiapy.calibrate.meta.get_correction_table", lambda: correction_table)
+    monkeypatch.setattr("aiapy.calibrate.prep.get_correction_table", lambda: correction_table)
+    assert update_effective_area(aia_171_test_map, calibration_version=8).meta["eff_ar_v"] == 8
+    assert correct_degradation(aia_171_test_map, calibration_version=8).meta["eff_area"] == 3.46641
+
+
 @pytest.mark.remote_data
 def test_update_effective_area_reproduces_header(aia_193_level1_map, jsoc_correction_table) -> None:
     # With the version the file was written with, the result is the header's own value (kept to 3 decimals)
