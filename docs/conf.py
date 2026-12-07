@@ -203,6 +203,8 @@ sphinx_gallery_conf = {
     "matplotlib_animations": True,
     "default_thumb_file": PNG_ICON,
     "abort_on_example_error": False,
+    # Examples call plt.show() once, at the end, so earlier blocks end with a matplotlib object
+    "ignore_repr_types": r"matplotlib\.",
     "plot_gallery": "True",
     "remove_config_comments": True,
     "doc_module": ("aiapy"),
