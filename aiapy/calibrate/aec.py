@@ -67,7 +67,8 @@ def correct_aec(
     `~astropy.units.Quantity`
         Corrected mean count rate of each image.
     """
-    time = Time(table["T_OBS"])
+    # A plain array, as astropy 9 makes a masked Time of a masked column, which np.searchsorted cannot search
+    time = Time(np.asarray(table["T_OBS"]))
     seconds = (time - time[0]).to_value(u.s)
     aec_on = np.asarray(table["AECTYPE"]) > 1
     exptime = u.Quantity(table["EXPTIME"], u.s)
