@@ -42,11 +42,11 @@ def light_leak_table():
 
 
 def leak_map(*, obstime=OBSTIME, wave_str="94_THIN", flat_rec=FLAT_THIN, **kwargs):
-    # A row of 11 pixels 0.3 solar radii apart, with disk center on the middle one
+    # A square of 11 x 11 pixels 0.3 solar radii apart, with disk center on the middle one
     coordinate = SkyCoord(0 * u.arcsec, 0 * u.arcsec, frame="helioprojective", observer="earth", obstime=obstime)
     rsun_obs = make_aia_map(np.zeros((1, 1)), 94, coordinate=coordinate).rsun_obs.to_value(u.arcsec)
     return make_aia_map(
-        np.ones((1, 11)),
+        np.ones((11, 11)),
         94,
         coordinate=coordinate,
         scale=0.3 * rsun_obs,
@@ -61,20 +61,33 @@ def leak_map(*, obstime=OBSTIME, wave_str="94_THIN", flat_rec=FLAT_THIN, **kwarg
 )
 def test_estimate_light_leak(light_leak_table, wave_str, flat_rec, expected) -> None:
     result = estimate_light_leak(leak_map(wave_str=wave_str, flat_rec=flat_rec), light_leak_table=light_leak_table)
-    assert_quantity_allclose(result.quantity[0, 5:], expected, rtol=1e-6)
-    np.testing.assert_allclose(result.data[0, :6], result.data[0, 5:][::-1])
+    assert_quantity_allclose(result.quantity[5, 5:], expected, rtol=1e-6)
+    # The leak depends only on the distance from disk center
+    np.testing.assert_allclose(result.data, result.data.T)
+    np.testing.assert_allclose(result.data, result.data[:, ::-1])
 
 
 def test_estimate_light_leak_in_dn(light_leak_table) -> None:
     # A map in DN gets the leak over its exposure
     result = estimate_light_leak(leak_map(unit=u.DN, exptime=2.9), light_leak_table=light_leak_table)
-    assert_quantity_allclose(result.quantity[0, 5:], LEAK_THIN * 2.9 * u.s, rtol=1e-6)
+    assert_quantity_allclose(result.quantity[5, 5:], LEAK_THIN * 2.9 * u.s, rtol=1e-6)
+
+
+def test_estimate_light_leak_uniform_disk(light_leak_table) -> None:
+    # A uniform disk seen only through the Gaussian is 1 - exp(-1 / (2 sigma^2)) of its brightness at disk center
+    light_leak_table["LIMB"] = 0
+    light_leak_table["PSF_ETA"] = 1
+    light_leak_table["LEAK_P1"] = 0 / u.day
+    result = estimate_light_leak(leak_map(), light_leak_table=light_leak_table)
+    sigma = light_leak_table["PSF_SIG"][0].to_value(u.R_sun)
+    expected = light_leak_table["LEAK"][0] * (1 - np.exp(-1 / (2 * sigma**2)))
+    assert_quantity_allclose(result.quantity[5, 5], expected, rtol=1e-10)
 
 
 def test_correct_light_leak(light_leak_table) -> None:
     smap = leak_map()
     result = correct_light_leak(smap, light_leak_table=light_leak_table)
-    assert_quantity_allclose(result.quantity[0, 5:], smap.quantity[0, 5:] - LEAK_THIN, rtol=1e-6)
+    assert_quantity_allclose(result.quantity[5, 5:], smap.quantity[5, 5:] - LEAK_THIN, rtol=1e-6)
 
 
 @pytest.mark.parametrize(
@@ -116,12 +129,15 @@ def test_get_light_leak_table_from_file(light_leak_table, tmp_path) -> None:
     ],
 )
 def test_get_light_leak_table(obstime, flat_rec, expected) -> None:
-    table = get_light_leak_table()
+    # Version 2 by number, as the expected values are its own and a newer version will become the default
+    table = get_light_leak_table(version=2)
+    assert set(table["VER_NUM"]) == {2}
     assert set(table["WAVE_STR"]) == {"94_THIN", "94_THICK"}
     result = estimate_light_leak(leak_map(obstime=obstime, flat_rec=flat_rec), light_leak_table=table)
-    assert_quantity_allclose(result.quantity[0, 5:], expected * u.DN / u.s, rtol=1e-6)
+    assert_quantity_allclose(result.quantity[5, 5:], expected * u.DN / u.s, rtol=1e-6)
 
 
 @pytest.mark.remote_data
-def test_get_light_leak_table_version() -> None:
-    assert set(get_light_leak_table(version=2)["VER_NUM"]) == {2}
+def test_get_light_leak_table_default() -> None:
+    # Without a version, the newest table this version of aiapy knows
+    assert min(get_light_leak_table()["VER_NUM"]) >= 2
