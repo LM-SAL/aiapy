@@ -56,11 +56,16 @@ _URL_HASH_CORRECTION_TABLE = {
 }
 _URL_HASH_CORRECTION_TABLE["latest"] = _URL_HASH_CORRECTION_TABLE[LATEST_CORRECTION_VERSION]
 _URL_HASH_ERROR_TABLE["latest"] = _URL_HASH_ERROR_TABLE[3]
-# The leak table is generated and published by the paper that measures the leak
-_URL_HASH_LIGHT_LEAK_TABLE = (
-    ["https://github.com/roytsmart/aia-94-leak-paper/releases/download/leak-table-v2/aia_V2_leak_table.ecsv"],
-    "36a70188f5b4a5dda6fa067e770571c64ee44b52f11ba503a96a5ad42cf486d0",
-)
+# Each version of the leak table: LMSAL's copy, then the release of the paper that measures the leak
+_URL_HASH_LIGHT_LEAK_TABLE = {
+    2: (
+        [
+            "https://raw.githubusercontent.com/LM-SAL/backup-files/refs/heads/aia/static/aiapy/aia_V2_leak_table.ecsv",
+            "https://github.com/roytsmart/aia-94-leak-paper/releases/download/leak-table-v2/aia_V2_leak_table.ecsv",
+        ],
+        "36a70188f5b4a5dda6fa067e770571c64ee44b52f11ba503a96a5ad42cf486d0",
+    ),
+}
 
 
 @manager.require("correction_table_latest", *_URL_HASH_CORRECTION_TABLE["latest"])
@@ -73,9 +78,12 @@ def _fetch_error_table_latest():
     return manager.get("error_table_latest")
 
 
-@manager.require("light_leak_table_latest", *_URL_HASH_LIGHT_LEAK_TABLE)
-def _fetch_light_leak_table_latest():
-    return manager.get("light_leak_table_latest")
+def _fetch_light_leak_table(version):
+    @manager.require("light_leak_table", *_URL_HASH_LIGHT_LEAK_TABLE[version])
+    def fetch():
+        return manager.get("light_leak_table")
+
+    return fetch()
 
 
 def get_correction_table(source="SSW") -> QTable:
@@ -363,7 +371,7 @@ def get_error_table(source="SSW") -> QTable:
     return error_table
 
 
-def get_light_leak_table(source=None) -> QTable:
+def get_light_leak_table(source=None, *, version=None) -> QTable:
     """
     Return the table of the visible light that leaks into the 94 Å channel.
 
@@ -375,7 +383,10 @@ def get_light_leak_table(source=None) -> QTable:
     ----------
     source : `pathlib.Path`, `str`, optional
         A file holding a leak table, in the ECSV format.
-        Defaults to None, which downloads the version of the table this version of aiapy uses.
+        Defaults to None, which downloads the published table.
+    version : `int`, optional
+        The version of the published table to download.
+        Defaults to None, which is the newest this version of aiapy knows.
 
     Returns
     -------
@@ -387,5 +398,5 @@ def get_light_leak_table(source=None) -> QTable:
     aiapy.calibrate.light_leak
     """
     if source is None:
-        source = _fetch_light_leak_table_latest()
+        source = _fetch_light_leak_table(max(_URL_HASH_LIGHT_LEAK_TABLE) if version is None else version)
     return QTable.read(source, format="ascii.ecsv")
