@@ -1,0 +1,1 @@
+Removed the ``performance_mac`` extra. ``jax-metal`` supports neither the Fourier transforms nor the 64-bit floats that `aiapy.psf` needs, and with it installed `aiapy.psf.calculate_psf` and `aiapy.psf.deconvolve` raised an error. On a Mac, install ``aiapy[performance]`` and uninstall ``jax-metal``.
