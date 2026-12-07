@@ -1,0 +1,1 @@
+Added a gallery example, :ref:`sphx_glr_generated_gallery_estimate_uncertainty.py`, which uses `aiapy.calibrate.estimate_error` to estimate the uncertainty of an image and shows the effect of the systematic errors and of averaging.
