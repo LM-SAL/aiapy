@@ -93,7 +93,7 @@ def get_correction_table(source="SSW") -> QTable:
 
     See Also
     --------
-    aiapy.calibrate.degradation
+    aiapy.calibrate.estimate_degradation
     """
     if isinstance(source, str) and source.lower() == "ssw":
         table = QTable(astropy.io.ascii.read(_fetch_correction_table_latest()))

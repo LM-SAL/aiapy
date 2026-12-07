@@ -62,4 +62,4 @@ from .deconvolve import *
 from .psf import *
 from .utils import *
 
-__all__ = ["calculate_psf", "deconvolve", "filter_mesh_parameters", "psf"]  # NOQA: F405
+__all__ = ["calculate_psf", "deconvolve", "filter_mesh_parameters"]  # NOQA: F405

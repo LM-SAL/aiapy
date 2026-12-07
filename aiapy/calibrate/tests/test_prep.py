@@ -10,8 +10,9 @@ from astropy.tests.helper import assert_quantity_allclose
 
 import sunpy.data.test
 from sunpy.map import Map
+from sunpy.util.exceptions import SunpyDeprecationWarning
 
-from aiapy.calibrate import correct_degradation, degradation, register
+from aiapy.calibrate import correct_degradation, degradation, estimate_degradation, register
 from aiapy.calibrate.utils import get_correction_table
 from aiapy.tests.data import get_test_filepath
 from aiapy.utils import AIApyUserWarning
@@ -117,7 +118,7 @@ def test_correct_degradation(aia_171_test_map, source) -> None:
         correction_table=correction_table,
         calibration_version=calibration_version,
     )
-    d = degradation(
+    d = estimate_degradation(
         aia_171_test_map.wavelength,
         aia_171_test_map.date,
         correction_table=correction_table,
@@ -163,7 +164,7 @@ def test_degradation(source, time_correction_truth, calibration_version) -> None
     kwargs = {}
     if calibration_version is not None:
         kwargs["calibration_version"] = calibration_version
-    time_correction = degradation(
+    time_correction = estimate_degradation(
         94 * u.angstrom,
         obstime,
         correction_table=correction_table,
@@ -188,7 +189,7 @@ def test_degradation(source, time_correction_truth, calibration_version) -> None
 )
 def test_degradation_all_wavelengths(wavelength, result) -> None:
     obstime = astropy.time.Time("2015-01-01T00:00:00", scale="utc")
-    time_correction = degradation(
+    time_correction = estimate_degradation(
         wavelength * u.angstrom,
         obstime,
         correction_table=get_correction_table("SSW"),
@@ -204,7 +205,7 @@ def test_degradation_4500_missing() -> None:
         ValueError,
         match=r"Correction table does not contain calibration for 4500 Angstrom and version 3.",
     ):
-        degradation(4500 * u.angstrom, obstime, correction_table=get_correction_table("SSW"))
+        estimate_degradation(4500 * u.angstrom, obstime, correction_table=get_correction_table("SSW"))
 
 
 @pytest.mark.remote_data
@@ -212,7 +213,7 @@ def test_degradation_4500_jsoc(jsoc_correction_table) -> None:
     # 4500 has a max version of 3, so by default it will error
     # and it is missing from the SSW files but not the JSOC
     obstime = astropy.time.Time("2015-01-01T00:00:00", scale="utc")
-    correction = degradation(4500 * u.angstrom, obstime, correction_table=jsoc_correction_table)
+    correction = estimate_degradation(4500 * u.angstrom, obstime, correction_table=jsoc_correction_table)
     assert_quantity_allclose(correction, 1.0 * u.dimensionless_unscaled)
 
 
@@ -220,10 +221,23 @@ def test_degradation_time_array() -> None:
     obstime = astropy.time.Time("2015-01-01T00:00:00", scale="utc")
     obstime = obstime + np.linspace(0, 1, 100) * u.year
     correction_table = get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
-    time_correction = degradation(94 * u.angstrom, obstime, correction_table=correction_table, calibration_version=8)
+    time_correction = estimate_degradation(
+        94 * u.angstrom, obstime, correction_table=correction_table, calibration_version=8
+    )
     assert time_correction.shape == obstime.shape
     for o, tc in zip(obstime, time_correction, strict=True):
-        assert tc == degradation(94 * u.angstrom, o, correction_table=correction_table, calibration_version=8)
+        assert tc == estimate_degradation(94 * u.angstrom, o, correction_table=correction_table, calibration_version=8)
+
+
+def test_degradation_deprecated() -> None:
+    obstime = astropy.time.Time("2015-01-01T00:00:00", scale="utc")
+    kwargs = {
+        "correction_table": get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt")),
+        "calibration_version": 8,
+    }
+    with pytest.warns(SunpyDeprecationWarning, match="Use estimate_degradation instead"):
+        old = degradation(94 * u.angstrom, obstime, **kwargs)
+    assert old == estimate_degradation(94 * u.angstrom, obstime, **kwargs)
 
 
 def test_register_cupy(aia_171_map) -> None:

@@ -6,14 +6,12 @@ from numpy import asarray
 
 import astropy.units as u
 
-from sunpy.util.decorators import deprecated
-
 from aiapy.psf import jit, lax, np
 from aiapy.psf.utils import filter_mesh_parameters
 from aiapy.utils import detector_dimensions
 from aiapy.utils.decorators import validate_channel
 
-__all__ = ["calculate_psf", "psf"]
+__all__ = ["calculate_psf"]
 
 
 @u.quantity_input
@@ -162,18 +160,3 @@ def _psf(meshinfo, angles, diffraction_orders, *, focal_plane=False):
     psf_spikes = psf_spikes / psf_spikes.sum()
     psf_core = psf_core / psf_core.sum()
     return (1.0 - area_not_mesh) * psf_spikes + area_not_mesh * psf_core
-
-
-@deprecated("0.11.0", alternative="calculate_psf")
-@u.quantity_input
-def psf(channel: u.angstrom, *, use_preflightcore=False, diffraction_orders=None):
-    """
-    This function is deprecated.
-
-    Use `aiapy.psf.calculate_psf` instead.
-    """
-    return calculate_psf(
-        channel,
-        use_preflightcore=use_preflightcore,
-        diffraction_orders=diffraction_orders,
-    )

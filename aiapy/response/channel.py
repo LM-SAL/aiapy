@@ -14,7 +14,7 @@ from sunpy.io.special import read_genx
 from sunpy.util.metadata import MetaDict
 
 from aiapy import _SSW_MIRRORS
-from aiapy.calibrate import degradation
+from aiapy.calibrate import estimate_degradation
 from aiapy.calibrate.utils import LATEST_CORRECTION_VERSION, _select_epoch_from_correction_table, get_correction_table
 from aiapy.data._manager import manager
 from aiapy.utils import telescope_number
@@ -411,11 +411,11 @@ class Channel:
         gain
         crosstalk
         eve_correction
-        aiapy.calibrate.degradation
+        aiapy.calibrate.estimate_degradation
         """
         eve_correction, time_correction = 1, 1
         if obstime is not None:
-            time_correction = degradation(
+            time_correction = estimate_degradation(
                 self.channel, obstime, correction_table=correction_table, calibration_version=calibration_version
             )
             if include_eve_correction:
