@@ -46,8 +46,9 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
 
     .. note::
 
-        The output header has no ``CROTA2`` or ``PCi_j`` keywords, as the
-        image has no rotation left to describe.
+        The output header gives the rotation as an identity ``PCi_j`` matrix
+        and has no ``CROTAn`` or ``CDi_j`` keywords, so it differs from the
+        original FITS header.
 
     Parameters
     ----------
@@ -121,8 +122,8 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
         data[nan_mask_l15.data > 0] = np.nan
     # Reprojection retains only WCS metadata.
     new_meta = copy.deepcopy(smap.meta)
-    # Identity matrices are omitted from WCS headers, so remove the old matrix.
-    for key in ("crota1", "crota2", "pc1_1", "pc1_2", "pc2_1", "pc2_2", "cd1_1", "cd1_2", "cd2_1", "cd2_2"):
+    # The PC matrix written below replaces the older CROTA and CD forms.
+    for key in ("crota1", "crota2", "cd1_1", "cd1_2", "cd2_1", "cd2_2"):
         new_meta.pop(key, None)
     # Keep the input's times; reprojection rewrites them from the reference date.
     new_meta.update({k: v for k, v in smap_l15.meta.items() if not k.startswith(("date", "mjd"))})
@@ -132,6 +133,11 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
         {
             "naxis1": data.shape[1],
             "naxis2": data.shape[0],
+            # WCS headers omit an identity matrix, so write it.
+            "pc1_1": 1.0,
+            "pc1_2": 0.0,
+            "pc2_1": 0.0,
+            "pc2_2": 1.0,
             "r_sun": smap.rsun_obs.to_value(u.arcsec) / header["cdelt1"],
             "lvl_num": 1.5,
             "bitpix": -8 * data.dtype.itemsize,

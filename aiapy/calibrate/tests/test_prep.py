@@ -126,6 +126,9 @@ def test_register_wcs_metadata(small_aia_map, matrix) -> None:
     original_data = smap.data.copy()
     registered = register(smap)
     np.testing.assert_allclose(registered.rotation_matrix, np.identity(2))
+    # The header states the rotation as a PC matrix, with none of the older CROTA and CD keywords
+    assert [registered.meta[key] for key in ("pc1_1", "pc1_2", "pc2_1", "pc2_2")] == [1, 0, 0, 1]
+    assert not any(key.startswith(("crota", "cd1_", "cd2_")) for key in registered.meta)
     assert_quantity_allclose(registered.scale, [0.6, 0.6] * u.arcsec / u.pix)
     assert registered.meta["naxis1"] == registered.data.shape[1]
     assert registered.meta["naxis2"] == registered.data.shape[0]
