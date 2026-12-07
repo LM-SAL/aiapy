@@ -1,6 +1,6 @@
 """
-This module contains decorators for validating arguments related to AIA
-channels.
+The lists of AIA channels and a decorator for validating arguments that take
+one.
 """
 
 import inspect
@@ -8,18 +8,13 @@ import functools
 
 import astropy.units as u
 
-_all_channels = [
-    94 * u.angstrom,
-    131 * u.angstrom,
-    171 * u.angstrom,
-    193 * u.angstrom,
-    211 * u.angstrom,
-    304 * u.angstrom,
-    335 * u.angstrom,
-    1600 * u.angstrom,
-    1700 * u.angstrom,
-    4500 * u.angstrom,
-]
+__all__ = ["EUV_CHANNELS", "FUV_CHANNELS", "validate_channel"]
+
+# The seven extreme-ultraviolet channels
+EUV_CHANNELS = [94, 131, 171, 193, 211, 304, 335] * u.angstrom
+# The two ultraviolet channels (1600 and 1700 Å) and the visible-light channel (4500 Å)
+FUV_CHANNELS = [1600, 1700, 4500] * u.angstrom
+_all_channels = [*EUV_CHANNELS, *FUV_CHANNELS]
 
 
 def validate_channel(argument, *, valid_channels="all"):
