@@ -1,0 +1,1 @@
+Added the ``focal_plane_filter`` argument to `aiapy.response.Channel`, to calculate the response of an EUV channel through its thick focal-plane filter (``WAVE_STR`` ending in ``THICK``).
