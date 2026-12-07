@@ -93,24 +93,24 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     missing = vmin if missing is None else missing
     if algorithm == "interpolation":
         kwargs["order"] = order
-    nan = np.isnan(smap.data)
+    nan_mask = np.isnan(smap.data)
     source = smap
-    if nan.any():
+    if nan_mask.any():
         # Reproject finite data so NaN marks only pixels outside the input, then restore
         # NaN where a NaN input pixel contributed. An order-k spline samples k+1 pixels
         # per axis, so a NaN reaches 2 pixels for orders 2-3 and 3 for orders 4-5. The
         # adaptive kernel and rotated exact pixels reach past the neighboring pixel.
-        source = smap._new_instance(np.where(nan, np.nanmedian(smap.data), smap.data), smap.meta)
+        source = smap._new_instance(np.where(nan_mask, np.nanmedian(smap.data), smap.data), smap.meta)
         size = {2: 5, 3: 5, 4: 7, 5: 7}.get(order, 1) if algorithm == "interpolation" else 3
-        nan = maximum_filter(nan, size=size, mode="constant")
+        nan_mask = maximum_filter(nan_mask, size=size, mode="constant")
     smap_l15 = source.reproject_to(header, algorithm=algorithm, **kwargs)
     data = smap_l15.data
     if algorithm == "interpolation":
         np.clip(data, vmin, vmax, out=data)
     # Fill after clipping to preserve custom missing values.
     data[np.isnan(data)] = missing
-    if nan.any():
-        nan_l15 = smap._new_instance(nan.astype(float), smap.meta).reproject_to(
+    if nan_mask.any():
+        nan_mask_l15 = smap._new_instance(nan_mask.astype(float), smap.meta).reproject_to(
             smap_l15.wcs,
             order=1,
             shape_out=data.shape,
@@ -118,7 +118,7 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
             parallel=kwargs["parallel"],
             block_size=kwargs["block_size"],
         )
-        data[nan_l15.data > 0] = np.nan
+        data[nan_mask_l15.data > 0] = np.nan
     # Reprojection retains only WCS metadata.
     new_meta = copy.deepcopy(smap.meta)
     # Identity matrices are omitted from WCS headers, so remove the old matrix.

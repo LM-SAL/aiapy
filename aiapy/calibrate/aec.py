@@ -78,11 +78,9 @@ def correct_aec(
     rate = (u.Quantity(table["DATAMEAN"], u.DN) - dn_bias) / exptime
     if saturation_scale is not None:
         # Each image is corrected with the NSATPIX of the images in the other AEC state.
-        if min(aec_on.sum(), (~aec_on).sum()) < 2:
-            msg = (
-                "The saturation correction needs at least two AEC-on and two AEC-off images, "
-                f"got {aec_on.sum()} and {(~aec_on).sum()}."
-            )
+        n_on, n_off = aec_on.sum(), (~aec_on).sum()
+        if min(n_on, n_off) < 2:
+            msg = f"The saturation correction needs at least two AEC-on and two AEC-off images, got {n_on} and {n_off}."
             raise ValueError(msg)
         residual = np.asarray(table["NSATPIX"]) / saturation_scale * u.DN / u.s
         shifted = seconds + saturation_shift.to_value(u.s)
