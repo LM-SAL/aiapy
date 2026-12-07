@@ -10,14 +10,14 @@ import astropy.units as u
 
 from sunpy.map import contains_full_disk
 from sunpy.map.sources.sdo import AIAMap, HMIMap
-from sunpy.util.decorators import add_common_docstring
+from sunpy.util.decorators import add_common_docstring, deprecated
 
 from aiapy.calibrate.transform import _rotation_function_names
 from aiapy.calibrate.utils import LATEST_CORRECTION_VERSION, _select_epoch_from_correction_table, get_correction_table
 from aiapy.utils import AIApyUserWarning
 from aiapy.utils.decorators import validate_channel
 
-__all__ = ["correct_degradation", "degradation", "register"]
+__all__ = ["correct_degradation", "degradation", "estimate_degradation", "register"]
 
 
 @add_common_docstring(rotation_function_names=_rotation_function_names)
@@ -142,9 +142,9 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
 
     See Also
     --------
-    degradation
+    estimate_degradation
     """
-    d = degradation(
+    d = estimate_degradation(
         smap.wavelength,
         smap.date,
         correction_table=correction_table,
@@ -155,7 +155,7 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
 
 @u.quantity_input
 @validate_channel("channel")
-def degradation(
+def estimate_degradation(
     channel: u.angstrom,
     obstime,
     *,
@@ -230,3 +230,13 @@ def degradation(
         # Polynomial correction to interpolate within epoch
         poly[idx] = table["EFFA_P1"][-1] * dt + table["EFFA_P2"][-1] * dt**2 + table["EFFA_P3"][-1] * dt**3 + 1.0
     return u.Quantity(poly * ratio)
+
+
+@deprecated("0.13.0", alternative="estimate_degradation")
+def degradation(*args, **kwargs):
+    """
+    This function is deprecated.
+
+    Use `aiapy.calibrate.estimate_degradation` instead.
+    """
+    return estimate_degradation(*args, **kwargs)

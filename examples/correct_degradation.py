@@ -15,7 +15,7 @@ from astropy.visualization import time_support
 from sunpy.net import Fido
 from sunpy.net import attrs as a
 
-from aiapy.calibrate import degradation
+from aiapy.calibrate import estimate_degradation
 from aiapy.calibrate.utils import get_correction_table
 
 # This lets you pass `astropy.time.Time` objects directly to matplotlib
@@ -50,9 +50,11 @@ print(table)
 # based on the time and wavelength of the observation.
 # We then divide the mean intensity by the correction factor to get the corrected intensity.
 # For more details on how the correction factor is calculated, see the documentation for the
-# `aiapy.calibrate.degradation` function.
+# `aiapy.calibrate.estimate_degradation` function.
 
-correction_factor = degradation(335 * u.angstrom, table["DATE_OBS"], correction_table=get_correction_table("jsoc"))
+correction_factor = estimate_degradation(
+    335 * u.angstrom, table["DATE_OBS"], correction_table=get_correction_table("jsoc")
+)
 table["DATAMEAN_DEG"] = table["DATAMEAN"] / correction_factor
 
 ###############################################################################
