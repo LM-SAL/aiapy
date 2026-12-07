@@ -1,0 +1,1 @@
+Fixed `aiapy.calibrate.fetch_spikes` keeping spikes one pixel beyond the last row or column of a cutout, which made `aiapy.calibrate.respike` raise an ``IndexError``, and dropping spikes in its first row or column.
