@@ -173,6 +173,8 @@ def fetch_spikes(smap, *, as_coords=False):
         wcs_full_frame.wcs.crpix = np.array([smap.meta["x0_mp"], smap.meta["y0_mp"]]) + 1
         # Translate pixel coordinates from full-frame to cutout
         x_coords, y_coords = pixel_to_pixel(wcs_full_frame, smap.wcs, x_coords, y_coords)
+        # Round first, as round-off puts a spike beside the edge a hair inside or outside the cutout
+        x_coords, y_coords = np.round(x_coords), np.round(y_coords)
         # Find those indices which are still in the FOV
         match = np.where(
             np.logical_and(

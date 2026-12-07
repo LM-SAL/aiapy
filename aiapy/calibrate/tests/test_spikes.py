@@ -73,6 +73,32 @@ def test_cutout(respiked_map, aia_193_level1_map) -> None:
     np.testing.assert_allclose(respiked_map_cutout.data, cutout_map_respiked.data)
 
 
+def test_cutout_edges(monkeypatch) -> None:
+    # Spikes in the first row and column of a cutout are reinserted; those one pixel beyond its last row and column are not
+    n, x0, y0 = 64, 1000, 2000
+    cutout = make_aia_map(
+        np.zeros((n, n)),
+        193,
+        level=1,
+        nspikes=1,
+        # The reference pixel of a full frame centered on the Sun, moved to a cutout that starts at (x0, y0)
+        crpix1=2048.5 - x0,
+        crpix2=2048.5 - y0,
+        x0_mp=2047.5,
+        y0_mp=2047.5,
+    )
+    edge = np.arange(n)
+    x = np.concatenate([np.full(n, x0), x0 + edge, np.full(n, x0 + n), x0 + edge])
+    y = np.concatenate([y0 + edge, np.full(n, y0), y0 + edge, np.full(n, y0 + n)])
+    spike_file = np.array([y * 4096 + x, np.full(x.size, 7)])
+    monkeypatch.setattr("aiapy.calibrate.spikes._get_data_from_jsoc", lambda *_, **__: {"spikes": ["/spikes.fits"]})
+    monkeypatch.setattr("aiapy.calibrate.spikes.fits.getdata", lambda _: spike_file)
+    expected = np.zeros((n, n))
+    expected[:, 0] = 7
+    expected[0, :] = 7
+    np.testing.assert_array_equal(respike(cutout).data, expected)
+
+
 @pytest.mark.parametrize(
     ("key", "value", "error", "match"),
     [
