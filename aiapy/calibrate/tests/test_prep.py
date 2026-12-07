@@ -58,7 +58,7 @@ def test_register(lvl_15_map, tmp_path) -> None:
         lvl_15_map.save(filename)
     for smap in (lvl_15_map, Map(filename)):
         assert smap.data.shape == tuple(detector_dimensions().to_value(u.pix))
-        assert_quantity_allclose(smap.reference_pixel, (u.Quantity(smap.dimensions) - 1 * u.pix) / 2)
+        assert_quantity_allclose(smap.reference_pixel, (detector_dimensions() - 1 * u.pix) / 2)
         # Exactly 0.6 arcsec, without round-off from a conversion through degrees
         assert smap.meta["cdelt1"] == smap.meta["cdelt2"] == 0.6
         assert smap.meta["cunit1"] == smap.meta["cunit2"] == "arcsec"
@@ -156,7 +156,7 @@ def test_register_missing(small_aia_map, algorithm, missing) -> None:
     registered = register(small_aia_map, algorithm=algorithm, missing=missing)
     assert np.all(np.isfinite(registered.data))
     # The rotated input leaves corners uncovered
-    assert np.any(registered.data == (small_aia_map.min() if missing is None else missing))
+    assert np.any(registered.data == (small_aia_map.data.min() if missing is None else missing))
 
 
 @pytest.mark.parametrize("order", [1, 3])
@@ -170,8 +170,8 @@ def test_register_nan_input(small_aia_map, order) -> None:
     assert 0 < np.isnan(registered.data).sum() < 50
     assert np.any(registered.data == -100)
     valid = np.isfinite(registered.data) & (registered.data != -100)
-    assert smap.min() <= registered.data[valid].min()
-    assert registered.data[valid].max() <= smap.max()
+    assert np.nanmin(smap.data) <= registered.data[valid].min()
+    assert registered.data[valid].max() <= np.nanmax(smap.data)
     np.testing.assert_array_equal(smap.data, original_data)
 
 

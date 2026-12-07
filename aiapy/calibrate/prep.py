@@ -88,7 +88,8 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     # Parallelize only images larger than one 1024 by 1024 block.
     kwargs.setdefault("parallel", smap.data.size > 1024**2)
     kwargs.setdefault("block_size", (1024, 1024) if kwargs["parallel"] else None)
-    missing = smap.min() if missing is None else missing
+    vmin, vmax = np.nanmin(smap.data), np.nanmax(smap.data)
+    missing = vmin if missing is None else missing
     if algorithm == "interpolation":
         kwargs["order"] = order
     nan = np.isnan(smap.data)
@@ -103,7 +104,7 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     smap_l15 = source.reproject_to(header, algorithm=algorithm, **kwargs)
     data = smap_l15.data
     if algorithm == "interpolation":
-        np.clip(data, smap.min(), smap.max(), out=data)
+        np.clip(data, vmin, vmax, out=data)
     # Fill after clipping to preserve custom missing values.
     data[np.isnan(data)] = missing
     if nan.any():
