@@ -95,8 +95,8 @@ def test_register_hmi_on_aia_grid(hmi_map) -> None:
     """
     HMI registers onto the AIA 0.6 arcsec grid so HMI and AIA images overlay pixel for pixel.
     """
-    with pytest.warns(AIApyUserWarning, match="Image registration should only be applied to level 1 data"):
-        registered = register(hmi_map)
+    # HMI headers have no LVL_NUM; an unknown level does not warn
+    registered = register(hmi_map)
     assert isinstance(registered, HMIMap)
     assert_quantity_allclose(registered.scale, [0.6, 0.6] * u.arcsec / u.pix)
     # Disk center falls on the same pixel grid as a registered full-disk AIA image.
@@ -126,6 +126,9 @@ def test_register_wcs_metadata(small_aia_map, matrix) -> None:
     original_data = smap.data.copy()
     registered = register(smap)
     np.testing.assert_allclose(registered.rotation_matrix, np.identity(2))
+    # The header states the rotation as a PC matrix, with none of the older CROTA and CD keywords
+    assert [registered.meta[key] for key in ("pc1_1", "pc1_2", "pc2_1", "pc2_2")] == [1, 0, 0, 1]
+    assert not any(key.startswith(("crota", "cd1_", "cd2_")) for key in registered.meta)
     assert_quantity_allclose(registered.scale, [0.6, 0.6] * u.arcsec / u.pix)
     assert registered.meta["naxis1"] == registered.data.shape[1]
     assert registered.meta["naxis2"] == registered.data.shape[0]
@@ -212,10 +215,6 @@ def test_register_submap(lvl_15_map, aia_171_submap) -> None:
 def test_register_level_15(small_aia_map) -> None:
     meta = copy.deepcopy(small_aia_map.meta)
     meta["lvl_num"] = 1.5
-    with pytest.warns(AIApyUserWarning, match="Image registration should only be applied to level 1 data"):
-        register(small_aia_map._new_instance(small_aia_map.data, meta))
-    # A missing processing level also warns.
-    del meta["lvl_num"]
     with pytest.warns(AIApyUserWarning, match="Image registration should only be applied to level 1 data"):
         register(small_aia_map._new_instance(small_aia_map.data, meta))
 

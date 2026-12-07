@@ -27,8 +27,8 @@ from aiapy.calibrate import correct_degradation, register, update_pointing
 from aiapy.calibrate.utils import get_correction_table, get_pointing_table
 
 ###############################################################################
-# We require some SDO/AIA data, for this examples we have hosted some sample data
-# but you will want to use SunPy's Fido.
+# This example uses three hosted level 1 images.
+# For other dates, download the images with ``sunpy.net.Fido``.
 
 base_url = "https://github.com/LM-SAL/aiapy-data/releases/download/v1/"
 file_94 = pooch.retrieve(

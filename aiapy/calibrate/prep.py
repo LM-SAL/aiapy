@@ -46,8 +46,9 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
 
     .. note::
 
-        Output headers use standard ``PCi_j`` WCS metadata and may differ
-        from the original FITS header.
+        The output header gives the rotation as an identity ``PCi_j`` matrix
+        and has no ``CROTAn`` or ``CDi_j`` keywords, so it differs from the
+        original FITS header.
 
     Parameters
     ----------
@@ -74,7 +75,8 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     registered : `~sunpy.map.sources.AIAMap` or `~sunpy.map.sources.sdo.HMIMap`
         A registered map with processing level 1.5.
     """
-    if smap.processing_level is None or smap.processing_level > 1:
+    # HMI headers have no LVL_NUM, so only a known level can show the image is already registered
+    if smap.processing_level is not None and smap.processing_level > 1:
         warnings.warn(
             "Image registration should only be applied to level 1 data",
             AIApyUserWarning,
@@ -92,24 +94,24 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     missing = vmin if missing is None else missing
     if algorithm == "interpolation":
         kwargs["order"] = order
-    nan = np.isnan(smap.data)
+    nan_mask = np.isnan(smap.data)
     source = smap
-    if nan.any():
+    if nan_mask.any():
         # Reproject finite data so NaN marks only pixels outside the input, then restore
         # NaN where a NaN input pixel contributed. An order-k spline samples k+1 pixels
         # per axis, so a NaN reaches 2 pixels for orders 2-3 and 3 for orders 4-5. The
         # adaptive kernel and rotated exact pixels reach past the neighboring pixel.
-        source = smap._new_instance(np.where(nan, np.nanmedian(smap.data), smap.data), smap.meta)
+        source = smap._new_instance(np.where(nan_mask, np.nanmedian(smap.data), smap.data), smap.meta)
         size = {2: 5, 3: 5, 4: 7, 5: 7}.get(order, 1) if algorithm == "interpolation" else 3
-        nan = maximum_filter(nan, size=size, mode="constant")
+        nan_mask = maximum_filter(nan_mask, size=size, mode="constant")
     smap_l15 = source.reproject_to(header, algorithm=algorithm, **kwargs)
     data = smap_l15.data
     if algorithm == "interpolation":
         np.clip(data, vmin, vmax, out=data)
     # Fill after clipping to preserve custom missing values.
     data[np.isnan(data)] = missing
-    if nan.any():
-        nan_l15 = smap._new_instance(nan.astype(float), smap.meta).reproject_to(
+    if nan_mask.any():
+        nan_mask_l15 = smap._new_instance(nan_mask.astype(float), smap.meta).reproject_to(
             smap_l15.wcs,
             order=1,
             shape_out=data.shape,
@@ -117,11 +119,11 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
             parallel=kwargs["parallel"],
             block_size=kwargs["block_size"],
         )
-        data[nan_l15.data > 0] = np.nan
+        data[nan_mask_l15.data > 0] = np.nan
     # Reprojection retains only WCS metadata.
     new_meta = copy.deepcopy(smap.meta)
-    # Identity matrices are omitted from WCS headers, so remove the old matrix.
-    for key in ("crota1", "crota2", "pc1_1", "pc1_2", "pc2_1", "pc2_2", "cd1_1", "cd1_2", "cd2_1", "cd2_2"):
+    # The PC matrix written below replaces the older CROTA and CD forms.
+    for key in ("crota1", "crota2", "cd1_1", "cd1_2", "cd2_1", "cd2_2"):
         new_meta.pop(key, None)
     # Keep the input's times; reprojection rewrites them from the reference date.
     new_meta.update({k: v for k, v in smap_l15.meta.items() if not k.startswith(("date", "mjd"))})
@@ -131,6 +133,11 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
         {
             "naxis1": data.shape[1],
             "naxis2": data.shape[0],
+            # WCS headers omit an identity matrix, so write it.
+            "pc1_1": 1.0,
+            "pc1_2": 0.0,
+            "pc2_1": 0.0,
+            "pc2_2": 1.0,
             "r_sun": smap.rsun_obs.to_value(u.arcsec) / header["cdelt1"],
             "lvl_num": 1.5,
             "bitpix": -8 * data.dtype.itemsize,
@@ -145,8 +152,8 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
 
     This function applies a time-dependent correction to an AIA observation by
     dividing the observed intensity by the correction factor calculated by
-    `degradation`. Any keyword arguments that can be passed to `degradation`
-    can also be passed in here.
+    `estimate_degradation`. Any keyword arguments that can be passed to
+    `estimate_degradation` can also be passed in here.
 
     Parameters
     ----------

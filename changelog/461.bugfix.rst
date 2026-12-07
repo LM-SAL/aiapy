@@ -1,0 +1,1 @@
+`aiapy.calibrate.register` no longer warns that it should only be applied to level 1 data when the processing level is unknown. Every HMI image raised that warning, as HMI headers have no ``LVL_NUM``; an image that is already level 1.5 still warns.

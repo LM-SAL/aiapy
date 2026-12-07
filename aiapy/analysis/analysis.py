@@ -6,8 +6,7 @@ import numpy as np
 
 import astropy.units as u
 
-# Warren et al. (2012), Eq. A1, lists four coefficients but inconsistent bounds;
-# use a cubic with coefficients in ascending power order.
+# Warren et al. (2012), Eq. A1, in ascending power order.
 _FE18_COEFFICIENTS = (-7.31e-2, 9.75e-1, 9.90e-2, -2.84e-3)
 # 171 Å weight in the 171/193 Å composite.
 _FE18_MIXTURE_WEIGHT = 0.31
@@ -34,8 +33,8 @@ def isolate_fe18_intensity(map_1, map_2, map_3):
     Parameters
     ----------
     map_1, map_2, map_3 : `~sunpy.map.GenericMap`
-        Level 1.5 (degraded corrected optional but recommended) images at
-        94, 171, and 193 Å, in any order and in DN/s.
+        Level 1.5 images at 94, 171, and 193 Å, in any order and in DN/s.
+        Correcting them for degradation first is recommended.
         They must share a pixel grid and be close enough in time for the source.
         Units, wavelengths, and dimensions are checked; alignment and times are not.
 
