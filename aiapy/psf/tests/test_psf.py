@@ -29,6 +29,15 @@ def test_psf_hofmeister2025(monkeypatch, tmp_path) -> None:
     assert psf.dtype.isnative
 
 
+@pytest.mark.remote_data
+def test_psf_hofmeister2025_download() -> None:
+    # One real file (537 MB), to check the address and the hash that the download is pinned to
+    psf = calculate_psf(335 * u.angstrom, model="hofmeister2025")
+    assert psf.shape == (8192, 8192)
+    np.testing.assert_allclose(psf.sum(), 1, rtol=1e-10)
+    assert np.unravel_index(psf.argmax(), psf.shape) == (4096, 4096)
+
+
 def test_psf_invalid_model() -> None:
     with pytest.raises(ValueError, match='model must be "grigis2012" or "hofmeister2025"'):
         calculate_psf(94 * u.angstrom, model="poduval2013")
