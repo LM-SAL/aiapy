@@ -47,6 +47,8 @@ def estimate_error(
         Negative counts are given no shot noise.
     channel : `~astropy.units.Quantity`
         The corresponding channel for the observed counts.
+        The error table has one row for each wavelength, so an image taken through the
+        thick focal-plane filter gets the same errors as one taken through the thin filter.
     n_sample : `int`, optional
         How many measurements (adjacent pixels, or consecutive images) were
         averaged to produce the measured counts.

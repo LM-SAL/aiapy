@@ -75,6 +75,11 @@ class Channel(AbstractChannel):
         If true, include correction to EVE calibration in effective area.
     include_crosstalk : `bool`, optional
         If true, include the effect of crosstalk between channels that share a telescope
+    focal_plane_filter : `str`, optional
+        The focal-plane filter the image was taken through: ``"thin"`` (the default)
+        or ``"thick"``, as in the ``WAVE_STR`` keyword (for example ``94_THICK``).
+        Only the EUV channels have a thick filter.
+        The degradation and the EVE correction are those of the thin filter, as in SolarSoft.
     correction_table : `~astropy.table.Table` or `str`, optional
         Table of correction parameters or path to correction table file.
         If not specified, the latest version is fetched from SSW.
@@ -106,10 +111,18 @@ class Channel(AbstractChannel):
         instrument_file=None,
         include_eve_correction=False,
         include_crosstalk=True,
+        focal_plane_filter="thin",
         correction_table=None,
         calibration_version=None,
     ) -> None:
         self._channel = channel
+        if focal_plane_filter not in ("thin", "thick"):
+            msg = f'focal_plane_filter must be "thin" or "thick", not {focal_plane_filter!r}'
+            raise ValueError(msg)
+        if focal_plane_filter == "thick" and self.is_fuv:
+            msg = f"The {self.name} Å channel has no thick focal-plane filter"
+            raise ValueError(msg)
+        self._focal_plane_filter = focal_plane_filter
         self._instrument_data = self._get_instrument_data(instrument_file)
         self.include_eve_correction = include_eve_correction
         self.include_crosstalk = include_crosstalk
@@ -149,7 +162,15 @@ class Channel(AbstractChannel):
         """
         Instrument data for this channel.
         """
-        return MetaDict(self._instrument_data[f"A{self.name}_FULL"])
+        thick = "_THICK" if self.focal_plane_filter == "thick" else ""
+        return MetaDict(self._instrument_data[f"A{self.name}{thick}_FULL"])
+
+    @property
+    def focal_plane_filter(self) -> str:
+        """
+        The focal-plane filter of the channel, ``"thin"`` or ``"thick"``.
+        """
+        return self._focal_plane_filter
 
     @property
     @u.quantity_input
@@ -345,9 +366,10 @@ class Channel(AbstractChannel):
             times, shape = (None,), ()
         else:
             times, shape = obstime.ravel(), obstime.shape
-        # SolarSoft uses the same pristine area curve at each epoch's effective wavelength.
-        wavelength = self.wavelength
-        area = self._pristine_effective_area
+        # SolarSoft calibrates both filters against the thin effective area.
+        thin = self if self.focal_plane_filter == "thin" else type(self)(self.channel, instrument_file=self._instrument_data)
+        wavelength = thin.wavelength
+        area = thin._pristine_effective_area
         factors = []
         for t in times:
             table = _select_epoch_from_correction_table(
