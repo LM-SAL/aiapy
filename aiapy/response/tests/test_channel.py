@@ -6,7 +6,7 @@ import astropy.units as u
 from astropy.tests.helper import assert_quantity_allclose
 
 from aiapy.calibrate.utils import get_correction_table
-from aiapy.response import Channel
+from aiapy.response import Channel, wavelength_response
 from aiapy.tests.data import get_test_filepath
 
 
@@ -222,3 +222,19 @@ def test_fuv_channel(channel_wavelength, channel_properties, required_keys) -> N
         assert isinstance(getattr(channel, p), u.Quantity)
     # The preflight contamination is missing for the FUV channels and falls back to 1
     assert_quantity_allclose(channel._preflight_contamination, np.ones(channel.wavelength.shape))
+
+
+@pytest.mark.remote_data
+def test_wavelength_response_function() -> None:
+    obstime = astropy.time.Time("2020-01-01T00:00:00")
+    table = {
+        "correction_table": get_test_filepath("aia_V8_20171210_050627_response_table.txt"),
+        "calibration_version": 8,
+    }
+    wavelength, response = wavelength_response(94 * u.angstrom, obstime, include_crosstalk=False, **table)
+    channel = Channel(94 * u.angstrom, include_crosstalk=False, **table)
+    assert_quantity_allclose(wavelength, channel.wavelength)
+    assert_quantity_allclose(response, channel.wavelength_response(obstime=obstime))
+    # The options reach Channel: with crosstalk, the 94 Å response gains the 304 Å one
+    with_crosstalk = wavelength_response(94 * u.angstrom, obstime, **table)[1]
+    assert (with_crosstalk > response).any()
