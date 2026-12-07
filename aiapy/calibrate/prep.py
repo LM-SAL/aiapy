@@ -146,8 +146,8 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
 
     This function applies a time-dependent correction to an AIA observation by
     dividing the observed intensity by the correction factor calculated by
-    `degradation`. Any keyword arguments that can be passed to `degradation`
-    can also be passed in here.
+    `estimate_degradation`. Any keyword arguments that can be passed to
+    `estimate_degradation` can also be passed in here.
 
     Parameters
     ----------
