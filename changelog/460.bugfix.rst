@@ -1,0 +1,1 @@
+`aiapy.calibrate.fetch_spikes` with ``as_coords=True`` no longer raises a deprecation warning with sunpy 8.1, and `aiapy.calibrate.correct_aec` with ``saturation_scale`` accepts the masked table that a JSOC search returns with astropy 9.
