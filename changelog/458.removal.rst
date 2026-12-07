@@ -1,0 +1,1 @@
+Removed ``aiapy.psf.psf``, deprecated since v0.11.0. Use `aiapy.psf.calculate_psf` instead.

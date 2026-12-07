@@ -1,0 +1,1 @@
+Renamed `aiapy.calibrate.degradation` to `aiapy.calibrate.estimate_degradation`. The old name still works, with a deprecation warning, and will be removed in a later release.

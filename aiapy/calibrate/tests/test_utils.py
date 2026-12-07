@@ -1,4 +1,3 @@
-import re
 import contextlib
 import http.client
 import urllib.error
@@ -8,13 +7,13 @@ from types import SimpleNamespace
 import pytest
 
 import astropy.units as u
-from astropy.table import QTable
+from astropy.table import QTable, vstack
 from astropy.tests.helper import assert_quantity_allclose
 from astropy.time import Time
 
 from sunpy.time import TimeRange
 
-from aiapy.calibrate import degradation, utils
+from aiapy.calibrate import estimate_degradation, utils
 from aiapy.calibrate.utils import (
     _download_pointing_table,
     _select_epoch_from_correction_table,
@@ -76,11 +75,18 @@ def test_correction_table_selection(wavelength, wave_str) -> None:
     assert table["T_START"][1] <= obstime < table["T_STOP"][1]
 
 
+def test_correction_table_selection_newest_record() -> None:
+    # The JSOC can return a newer record of an epoch before the one it supersedes
+    newer = _select_epoch_from_correction_table(94 * u.angstrom, obstime, correction_table_local, 8)
+    newer["DATE"] = "2018-01-01T00:00:00.000"
+    newer["EFF_AREA"] *= 2
+    table = vstack([newer, correction_table_local])
+    selected = _select_epoch_from_correction_table(94 * u.angstrom, obstime, table, 8)
+    assert all(selected["EFF_AREA"] == newer["EFF_AREA"])
+
+
 def test_invalid_correction_table_input() -> None:
-    with pytest.raises(
-        ValueError,
-        match=re.escape("correction_table must be a file path (pathlib.Path), 'JSOC' or 'SSW'. Not -1"),
-    ):
+    with pytest.raises(ValueError, match="source must be a file path, 'JSOC' or 'SSW', not -1"):
         get_correction_table(source=-1)
 
 
@@ -174,9 +180,18 @@ def test_use_latest_version_in_correction_tables(channel, jsoc_correction_table,
     # Issue is that we do not use the latest version of the correction table by default
     # if multiple versions are available for a given time
     time = Time("2010-11-03T12:15:00")
-    d_jsoc = degradation(channel, time, correction_table=jsoc_correction_table)
-    d_ssw = degradation(channel, time, correction_table=latest_ssw_correction_table)
+    d_jsoc = estimate_degradation(channel, time, correction_table=jsoc_correction_table)
+    d_ssw = estimate_degradation(channel, time, correction_table=latest_ssw_correction_table)
     assert_quantity_allclose(d_jsoc, d_ssw)
+
+
+@pytest.mark.remote_data
+@pytest.mark.parametrize("time", ["2012-06-01", "2013-06-01", "2015-08-01", "2019-01-01", "2024-01-01"])
+def test_use_newest_record_in_correction_tables(time, jsoc_correction_table, latest_ssw_correction_table) -> None:
+    # JSOC holds two records of each 94 Å epoch in version 10 from 2011-10-06 on, and the newer is SSW's
+    d_jsoc = estimate_degradation(94 * u.angstrom, Time(time), correction_table=jsoc_correction_table)
+    d_ssw = estimate_degradation(94 * u.angstrom, Time(time), correction_table=latest_ssw_correction_table)
+    assert_quantity_allclose(d_jsoc, d_ssw, rtol=1e-4)
 
 
 def _fake_urlopen(requests, *, body=b"", error=None):

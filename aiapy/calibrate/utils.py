@@ -73,18 +73,15 @@ def get_correction_table(source="SSW") -> QTable:
 
     This function returns a table of parameters for estimating the
     time-dependent degradation of the instrument. By default, this table
-    is queried from ``aia.response`` series in
-    `JSOC <http://jsoc.stanford.edu/>`__. The correction table can also be read
-    from a file by passing a filepath to ``correction_table``. These files are
+    is fetched from SSW. It can also be queried from the ``aia.response`` series in
+    `JSOC <http://jsoc.stanford.edu/>`__ or read from a file. These files are
     typically included in the SDO tree of an SSW installation in
     ``$SSW/sdo/aia/response/`` with filenames like ``aia_V*_response_table.txt``.
 
     Parameters
     ----------
-    source: pathlib.Path, str
-        The source of the correction table.
-        It can be a string or `pathlib.Path` for a file .
-        Otherwise, it must either be "JSOC" which will fetch the most recent version from the JSOC or "SSW" which will fetch the most recent version from SSW.
+    source : pathlib.Path, str
+        ``"SSW"`` or ``"JSOC"``, case-insensitive, to fetch the most recent version from there, or the path of a file.
 
     Returns
     -------
@@ -93,7 +90,7 @@ def get_correction_table(source="SSW") -> QTable:
 
     See Also
     --------
-    aiapy.calibrate.degradation
+    aiapy.calibrate.estimate_degradation
     """
     if isinstance(source, str) and source.lower() == "ssw":
         table = QTable(astropy.io.ascii.read(_fetch_correction_table_latest()))
@@ -107,7 +104,7 @@ def get_correction_table(source="SSW") -> QTable:
     elif isinstance(source, pathlib.Path | str):
         table = QTable(astropy.io.ascii.read(source))
     else:
-        msg = f"correction_table must be a file path (pathlib.Path), 'JSOC' or 'SSW'. Not {source}"
+        msg = f"source must be a file path, 'JSOC' or 'SSW', not {source}"
         raise ValueError(msg)
     selected_cols = [
         "DATE",
@@ -166,6 +163,7 @@ def _select_epoch_from_correction_table(
     if wave == 4500:
         calibration_version = min(calibration_version, 3)
     table = table[table["VER_NUM"] == calibration_version]
+    table.sort("DATE", kind="stable")  # Newest records last; ties keep table order
     if len(table) == 0:
         msg = f"Correction table does not contain calibration for {channel:0.0f} and version {calibration_version}."
         raise ValueError(
@@ -185,8 +183,9 @@ def _select_epoch_from_correction_table(
         log.debug(
             f"Multiple valid epochs for {obstime}. Using the most recent one",
         )
-    # Create new table with only first and obstime epochs
-    return QTable(table[[0, i_epoch[-1]]])
+    # Create new table with only first and obstime epochs, the newest record of each
+    i_first = np.where(table["T_START"] == table["T_START"].min())[0]
+    return QTable(table[[i_first[-1], i_epoch[-1]]])
 
 
 def _download_pointing_table(directory=_download_dir):
@@ -270,48 +269,25 @@ def _get_time(time_range: Time | TimeRange | list | tuple):
 
 def get_pointing_table(source="lmsal", time_range=None):
     """
-    Retrieve 3-hourly master pointing table from the given source.
+    Retrieve the 3-hourly master pointing table (MPT).
 
-    This function queries `JSOC <http://jsoc.stanford.edu/>`__ for
-    the 3-hourly master pointing table (MPT) in the interval defined by
-    ``start`` and ``end``.
-    The 3-hourly MPT entries are computed from limb fits of images with
-    ``T_OBS`` between ``T_START`` and ``T_STOP``.
+    By default, this is the whole LMSAL copy of the `JSOC <http://jsoc.stanford.edu/>`__ table.
+    It is republished daily, so it can lag the JSOC table by up to a day.
+    It is downloaded once and reused: each session downloads it again only if a newer one has been published.
+    With ``source="jsoc"``, the entries in ``time_range`` are queried from JSOC instead.
 
-    .. note::
-
-        A MPT entry covers the interval ``[T_START:T_STOP)``;
-        that is, the interval includes ``T_START`` and excludes
-        ``T_STOP``.
-
-    .. note::
-
-        While it is generally true that ``TSTOP = T_START + 3 hours``,
-        there are edge cases where ``T_STOP`` is more than 3 hours
-        after ``T_START`` because of a calibration, an eclipse,
-        or other reasons, but the fits are still calculated based
-        on images from ``T_START`` to ``T_START + 3 hours``.
-        Pointing is not stable during these periods, so the question
-        of which MPT entry to use is not relevant.
-
-    .. note::
-
-        This function can either fetch the pointing table from JSOC or from GitHub.
-        The LMSAL pointing table is a copy of the JSOC table, republished daily,
-        so it can lag the JSOC table by up to a day.
-        The LMSAL table is downloaded once and reused: each session checks
-        whether a newer table has been published and downloads it only then.
+    Each entry is computed from limb fits of images with ``T_OBS`` in ``[T_START, T_STOP)``,
+    an interval that includes ``T_START`` and excludes ``T_STOP``.
+    ``T_STOP`` is usually 3 hours after ``T_START``.
+    It can be later, e.g. after a calibration or an eclipse, but the fits still use only the first 3 hours.
+    The pointing is not stable in the rest of such an interval, so it does not matter which entry is used there.
 
     Parameters
     ----------
     source : str
-        Name of the source from which to retrieve the pointing table.
-        Must be one of ``"jsoc"`` or ``"lmsal"`` and is case-insensitive.
-        If you choose ``"jsoc"``, you must also provide ``time_range``.
+        ``"lmsal"`` or ``"jsoc"``, case-insensitive.
     time_range : `~astropy.time.Time`, `~sunpy.time.TimeRange`, tuple, list, optional
-        Time range for which to retrieve the pointing table.
-        You can pass in a `~astropy.time.Time` object, a tuple or list of start and end times,
-        or a `~sunpy.time.TimeRange` object.
+        Start and end time of the entries to query; required for, and only used by, ``"jsoc"``.
 
     Returns
     -------
@@ -328,7 +304,7 @@ def get_pointing_table(source="lmsal", time_range=None):
             raise ValueError(msg)
         start, end = _get_time(time_range)
         query = f"aia.master_pointing3h[{start.isot}Z-{end.isot}Z]"
-        return _format_pointing_table(QTable.from_pandas(_get_data_from_jsoc(query=f"{query}", key="**ALL**")))
+        return _format_pointing_table(QTable.from_pandas(_get_data_from_jsoc(query=query, key="**ALL**")))
     if source.lower() == "lmsal":
         # Copy so callers cannot modify the table cached for the session
         return _lmsal_pointing_table().copy()
