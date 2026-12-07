@@ -2,7 +2,6 @@
 Functions for calibrating AIA images.
 """
 
-import os
 import copy
 import warnings
 
@@ -87,7 +86,7 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
         # Input and output share a frame, so coordinates always round-trip; skip reproject's check.
         kwargs.setdefault("roundtrip_coords", False)
     # Parallelize only images larger than one 1024 by 1024 block.
-    kwargs.setdefault("parallel", (os.process_cpu_count() or 1) if smap.data.size > 1024**2 else False)
+    kwargs.setdefault("parallel", smap.data.size > 1024**2)
     kwargs.setdefault("block_size", (1024, 1024) if kwargs["parallel"] else None)
     missing = smap.min() if missing is None else missing
     if algorithm == "interpolation":
