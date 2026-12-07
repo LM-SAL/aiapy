@@ -1,0 +1,1 @@
+Added `aiapy.response.wavelength_response`, which returns the wavelengths and the wavelength response of a channel in one call, without building an `aiapy.response.Channel` first.
