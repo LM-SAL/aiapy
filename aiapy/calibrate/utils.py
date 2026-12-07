@@ -376,7 +376,7 @@ def get_light_leak_table(source=None, *, version=None) -> QTable:
     Return the table of the visible light that leaks into the 94 Å channel.
 
     Each row holds the leak through one focal-plane filter (``WAVE_STR``)
-    from ``T_START`` to ``T_STOP``, in the terms `aiapy.calibrate.light_leak`
+    from ``T_START`` to ``T_STOP``, in the terms `aiapy.calibrate.estimate_light_leak`
     describes.
 
     Parameters
@@ -395,7 +395,7 @@ def get_light_leak_table(source=None, *, version=None) -> QTable:
 
     See Also
     --------
-    aiapy.calibrate.light_leak
+    aiapy.calibrate.estimate_light_leak
     """
     if source is None:
         source = _fetch_light_leak_table(max(_URL_HASH_LIGHT_LEAK_TABLE) if version is None else version)

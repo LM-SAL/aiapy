@@ -10,7 +10,7 @@ from astropy.coordinates import SkyCoord
 
 from aiapy.calibrate.utils import get_light_leak_table
 
-__all__ = ["correct_light_leak", "light_leak"]
+__all__ = ["correct_light_leak", "estimate_light_leak"]
 
 # Gauss-Legendre nodes of the integral over the disk in _wing
 _NODES = 64
@@ -18,7 +18,7 @@ _NODES = 64
 _STEP = 1e-3
 
 
-def light_leak(smap, *, light_leak_table=None):
+def estimate_light_leak(smap, *, light_leak_table=None):
     r"""
     Calculate the visible light that leaks into an AIA image.
 
@@ -109,7 +109,7 @@ def correct_light_leak(smap, *, light_leak_table=None):
     Subtract the visible light that leaks into an AIA image.
 
     Apply it before rebinning the map and before
-    `aiapy.calibrate.correct_degradation`, as `light_leak` explains.
+    `aiapy.calibrate.correct_degradation`, as `estimate_light_leak` explains.
 
     Parameters
     ----------
@@ -126,9 +126,9 @@ def correct_light_leak(smap, *, light_leak_table=None):
 
     See Also
     --------
-    light_leak
+    estimate_light_leak
     """
-    return smap - light_leak(smap, light_leak_table=light_leak_table).quantity
+    return smap - estimate_light_leak(smap, light_leak_table=light_leak_table).quantity
 
 
 def _wing(r, limb_darkening, sigma):
