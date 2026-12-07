@@ -77,7 +77,7 @@ def temperature_response(channel, spectra, obstime=None, *, chiantifix=False):
     where :math:`R_0 C_e` folds ``spectra`` with the wavelength response of ``channel``
     (:math:`C_e` is its EVE correction, 1 unless ``include_eve_correction=True``),
     :math:`R_{fix}` is the SolarSoft chiantifix and :math:`C_T` is the time-dependent
-    degradation from `aiapy.calibrate.degradation`.
+    degradation from `aiapy.calibrate.estimate_degradation`.
     With ``get_source_spectra()`` this is SolarSoft's
     ``aia_get_response(/temperature, /dn)``, with ``/evenorm`` if the channel has
     ``include_eve_correction=True`` and ``timedepend_date`` if ``obstime`` is given.
@@ -122,7 +122,7 @@ def temperature_response(channel, spectra, obstime=None, *, chiantifix=False):
         response = response + spectra.meta["chiantifix"][channel.name]
     if obstime is not None:
         obstime = parse_time(obstime)
-        degradation = aiapy.calibrate.degradation(
+        degradation = aiapy.calibrate.estimate_degradation(
             channel.channel,
             obstime,
             correction_table=channel._correction_table,
