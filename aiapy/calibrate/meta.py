@@ -9,10 +9,67 @@ import numpy as np
 
 import astropy.units as u
 
-from aiapy.calibrate.utils import get_pointing_table
+from aiapy.calibrate.prep import estimate_degradation
+from aiapy.calibrate.utils import (
+    LATEST_CORRECTION_VERSION,
+    _select_epoch_from_correction_table,
+    get_correction_table,
+    get_pointing_table,
+)
 from aiapy.utils.exceptions import AIApyUserWarning
 
-__all__ = ["update_pointing"]
+__all__ = ["update_effective_area", "update_pointing"]
+
+
+def update_effective_area(smap, *, correction_table=None, calibration_version=LATEST_CORRECTION_VERSION):
+    """
+    Update the effective area in the input map header.
+
+    The ``EFF_AREA`` keyword of a level 1 image is the effective area of its
+    channel at the time of the observation, as given by the version of the
+    calibration (``EFF_AR_V``) that was current when the file was written.
+    This function sets both keywords from ``correction_table``.
+
+    .. warning::
+
+        Use this function before `~aiapy.calibrate.correct_degradation`, which
+        rescales the image to the effective area at the first calibration epoch
+        and sets ``EFF_AREA`` to that.
+
+    Parameters
+    ----------
+    smap : `~sunpy.map.sources.AIAMap`
+        Input map.
+    correction_table : `~astropy.table.Table`, optional
+        Table of correction parameters.
+        Defaults to None, which will use the table returned by `aiapy.calibrate.utils.get_correction_table`.
+    calibration_version : `int`, optional
+        The version of the correction table to use.
+        Defaults to the latest version defined in this module.
+
+    Returns
+    -------
+    `~sunpy.map.sources.AIAMap`
+        Map with the updated effective area.
+
+    See Also
+    --------
+    aiapy.calibrate.estimate_degradation
+    aiapy.calibrate.utils.get_correction_table
+    """
+    if correction_table is None:
+        correction_table = get_correction_table()
+    table = _select_epoch_from_correction_table(
+        smap.wavelength, smap.date, correction_table, calibration_version=calibration_version
+    )
+    degradation = estimate_degradation(
+        smap.wavelength, smap.date, correction_table=correction_table, calibration_version=calibration_version
+    )
+    new_meta = copy.deepcopy(smap.meta)
+    new_meta["eff_area"] = (table["EFF_AREA"][0] * degradation[0]).to_value("cm2")
+    # Read from the table, as 4500 Å uses version 3 whichever later version is asked for
+    new_meta["eff_ar_v"] = float(table["VER_NUM"][0])
+    return smap._new_instance(smap.data, new_meta, plot_settings=smap.plot_settings, mask=smap.mask)
 
 
 def update_pointing(smap, *, pointing_table=None):

@@ -33,3 +33,5 @@ If you want to do any additional data processing steps (e.g., PSF deconvolution)
    * The pointing update should be done prior to image registration as the updated keywords, namely ``CRPIX1`` and ``CRPIX2``, are used in the image registration step.
    * The exposure time normalization and degradation correction (`aiapy.calibrate.correct_degradation`) operations are just scalar multiplication and are thus linear such that their ordering is inconsequential.
    * Exposure time normalization can be performed by simply dividing a map by the exposure time property, ``my_map / my_map.exposure_time``.
+   * `aiapy.calibrate.update_effective_area` only changes the header: it sets the ``EFF_AREA`` and ``EFF_AR_V`` keywords from the current calibration.
+     Use it before the degradation correction, which sets ``EFF_AREA`` to the effective area that the corrected image matches.

@@ -5,7 +5,9 @@ import astropy.units as u
 from astropy.table import QTable
 from astropy.tests.helper import assert_quantity_allclose
 
-from aiapy.calibrate import update_pointing
+from aiapy.calibrate import correct_degradation, estimate_degradation, update_effective_area, update_pointing
+from aiapy.calibrate.utils import get_correction_table
+from aiapy.tests.data import get_test_filepath
 from aiapy.tests.helpers import make_aia_map
 from aiapy.utils.exceptions import AIApyUserWarning
 
@@ -133,3 +135,34 @@ def test_update_pointing_submap(aia_193_level1_map, pointing_table) -> None:
         u.Quantity(m_pointing_update_submap.reference_pixel),
         rtol=1e-10,
     )
+
+
+def test_update_effective_area(aia_171_test_map) -> None:
+    correction_table = get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
+    updated = update_effective_area(aia_171_test_map, correction_table=correction_table, calibration_version=8)
+    d = estimate_degradation(
+        aia_171_test_map.wavelength, aia_171_test_map.date, correction_table=correction_table, calibration_version=8
+    )
+    # 3.46641 cm2 is the 171 Å effective area at the first epoch of the version 8 table
+    assert updated.meta["eff_area"] == pytest.approx(3.46641 * d[0].value)
+    assert updated.meta["eff_ar_v"] == 8
+    np.testing.assert_array_equal(updated.data, aia_171_test_map.data)
+    # The input is level 1, written with version 3
+    assert aia_171_test_map.meta["eff_area"] == 2.419
+    assert aia_171_test_map.meta["eff_ar_v"] == 3
+    # correct_degradation rescales the image to the first epoch, and its header says so
+    corrected = correct_degradation(updated, correction_table=correction_table, calibration_version=8)
+    assert corrected.meta["eff_area"] == 3.46641
+    assert corrected.meta["eff_ar_v"] == 8
+    assert updated.meta["eff_area"] != 3.46641
+
+
+@pytest.mark.remote_data
+def test_update_effective_area_reproduces_header(aia_193_level1_map, jsoc_correction_table) -> None:
+    # With the version the file was written with, the result is the header's own value (kept to 3 decimals)
+    version = int(aia_193_level1_map.meta["eff_ar_v"])
+    updated = update_effective_area(
+        aia_193_level1_map, correction_table=jsoc_correction_table, calibration_version=version
+    )
+    assert updated.meta["eff_area"] == pytest.approx(aia_193_level1_map.meta["eff_area"], abs=5e-4)
+    assert updated.meta["eff_ar_v"] == aia_193_level1_map.meta["eff_ar_v"]

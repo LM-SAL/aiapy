@@ -155,6 +155,10 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
     `estimate_degradation`. Any keyword arguments that can be passed to
     `estimate_degradation` can also be passed in here.
 
+    The corrected image is the one the telescope would have taken at the first
+    calibration epoch, so ``EFF_AREA`` is set to the effective area at that
+    epoch and ``EFF_AR_V`` to the version of the calibration.
+
     Parameters
     ----------
     smap : `~sunpy.map.sources.AIAMap`
@@ -175,13 +179,21 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
     --------
     estimate_degradation
     """
+    if correction_table is None:
+        correction_table = get_correction_table()
     d = estimate_degradation(
         smap.wavelength,
         smap.date,
         correction_table=correction_table,
         calibration_version=calibration_version,
     )
-    return smap / d
+    corrected = smap / d
+    table = _select_epoch_from_correction_table(
+        smap.wavelength, smap.date, correction_table, calibration_version=calibration_version
+    )
+    corrected.meta["eff_area"] = table["EFF_AREA"][0].to_value("cm2")
+    corrected.meta["eff_ar_v"] = float(table["VER_NUM"][0])
+    return corrected
 
 
 @u.quantity_input
