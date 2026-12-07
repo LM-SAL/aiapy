@@ -11,6 +11,7 @@ import astropy.units as u
 
 from aiapy.calibrate.utils import get_pointing_table
 from aiapy.utils.exceptions import AIApyUserWarning
+from aiapy.utils.utils import _add_history
 
 __all__ = ["update_pointing"]
 
@@ -143,4 +144,5 @@ def update_pointing(smap, *, pointing_table=None):
     new_meta.pop("PC1_2")
     new_meta.pop("PC2_1")
     new_meta.pop("PC2_2")
+    _add_history(new_meta, "update_pointing()")
     return smap._new_instance(smap.data, new_meta, plot_settings=smap.plot_settings, mask=smap.mask)

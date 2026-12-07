@@ -56,7 +56,10 @@ def test_register(lvl_15_map, tmp_path) -> None:
     filename = tmp_path / "registered.fits"
     with pytest.warns(VerifyWarning, match="The 'BLANK' keyword is only applicable to integer data"):
         lvl_15_map.save(filename)
+    assert lvl_15_map.meta["history"].endswith(": register(missing=None, order=3, algorithm='interpolation')")
     for smap in (lvl_15_map, Map(filename)):
+        # Only the start of the line: one longer than a FITS card is split in two when saved
+        assert ": register(" in smap.meta["history"]
         assert smap.data.shape == tuple(detector_dimensions().to_value(u.pix))
         assert_quantity_allclose(smap.reference_pixel, (detector_dimensions() - 1 * u.pix) / 2)
         # Exactly 0.6 arcsec, without round-off from a conversion through degrees
@@ -246,6 +249,11 @@ def test_correct_degradation(aia_171_test_map, source) -> None:
     # If intensity is zero, ratio will be NaN/infinite
     i_valid = aia_171_test_map.data > 0.0
     np.testing.assert_allclose(np.mean(uncorrected_over_corrected[i_valid]), d.to_value())
+    assert original_corrected.meta["history"].endswith(
+        f": correct_degradation(calibration_version={calibration_version})"
+    )
+    # The line is written to the new map only
+    assert aia_171_test_map.meta["history"] == ""
 
 
 @pytest.mark.parametrize(

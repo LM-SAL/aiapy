@@ -33,3 +33,16 @@ If you want to do any additional data processing steps (e.g., PSF deconvolution)
    * The pointing update should be done prior to image registration as the updated keywords, namely ``CRPIX1`` and ``CRPIX2``, are used in the image registration step.
    * The exposure time normalization and degradation correction (`aiapy.calibrate.correct_degradation`) operations are just scalar multiplication and are thus linear such that their ordering is inconsequential.
    * Exposure time normalization can be performed by simply dividing a map by the exposure time property, ``my_map / my_map.exposure_time``.
+
+Each function in steps 1 to 5 appends a line to the ``HISTORY`` keyword of the header, with the version of ``aiapy`` and the call that was made, so a saved file records how it was processed:
+
+.. code-block:: text
+
+   HISTORY aiapy 0.13.0: update_pointing()
+   HISTORY aiapy 0.13.0: deconvolve(iterations=25, clip_negative=True)
+   HISTORY aiapy 0.13.0: register(missing=None, order=3, algorithm='interpolation')
+   HISTORY aiapy 0.13.0: correct_degradation(calibration_version=10)
+
+Arguments that are tables or arrays, such as the pointing table or the PSF, are not recorded, and nor are the keyword arguments that `~aiapy.calibrate.register` passes on to `reproject`.
+Exposure normalization is map arithmetic from `sunpy` and adds no line.
+A FITS card holds 72 characters of text, so a longer line is split over two cards when the map is saved.

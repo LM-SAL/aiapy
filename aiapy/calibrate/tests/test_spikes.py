@@ -48,6 +48,7 @@ def test_respike_supplied_spikes(synthetic_map) -> None:
     np.testing.assert_array_equal(synthetic_map.data, 0)
     assert respiked.meta["lvl_num"] == 0.5
     assert respiked.meta["nspikes"] == 0
+    assert respiked.meta["history"].endswith(": respike()")
 
 
 @pytest.mark.remote_data

@@ -43,6 +43,7 @@ def test_update_pointing(synthetic_map, synthetic_pointing_table) -> None:
     assert_quantity_allclose(updated.scale, [0.6, 0.6] * u.arcsec / u.pix)
     assert updated.meta["crota2"] == pytest.approx(0.12)
     np.testing.assert_array_equal(updated.data, synthetic_map.data)
+    assert updated.meta["history"].endswith(": update_pointing()")
 
 
 @pytest.mark.parametrize(

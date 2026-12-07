@@ -10,10 +10,20 @@ from astropy.time import Time
 
 from sunpy.time import parse_time
 
+from aiapy import __version__
 from aiapy.utils.decorators import validate_channel
 from aiapy.utils.net import _get_data_from_jsoc
 
 __all__ = ["check_quality_flag", "detector_dimensions", "sdo_location", "telescope_number"]
+
+
+def _add_history(meta, call):
+    """
+    Append a line to the ``HISTORY`` of a header: the aiapy version and the call that changed the image.
+    """
+    # A header read from a file always has HISTORY; one built in memory need not
+    meta["history"] = f"{meta.get('history', '')}\naiapy {__version__}: {call}".strip()
+
 
 # This comes from Table 2 in Section 7.7.6 of the SDO User Guide.
 # Bits 5-7, 24 and 25 are not in that table; they come from quallev1.h in the JSOC source and are set by hand.
