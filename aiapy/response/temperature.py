@@ -50,7 +50,7 @@ def get_source_spectra(source="solarsoft"):
 
     Parameters
     ----------
-    source : {"solarsoft", "chianti11"}, optional
+    source : `str`, optional
         ``"solarsoft"`` is the emissivity that SolarSoft uses, from ``aia_V9_fullemiss.genx``
         (CHIANTI 9.0.1), with each line moved to the nearest grid wavelength.
         SolarSoft converts it to DN with :math:`hc` = 12398 eV Å, so it is rescaled here by
