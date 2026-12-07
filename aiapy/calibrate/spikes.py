@@ -162,7 +162,9 @@ def fetch_spikes(smap, *, as_coords=False):
     # If this is a cutout, need to transform the full-frame pixel
     # coordinates into the cutout pixel coordinates and then only select
     # those in the FOV of the cutout
-    if not all(d == (s * u.pixel) for d, s in zip(smap.dimensions, shape_full_frame, strict=True)):
+    # The array's shape, as GenericMap.dimensions is deprecated and its replacement is not in sunpy 8.0
+    ny, nx = smap.data.shape
+    if (ny, nx) != tuple(shape_full_frame):
         # Construct WCS for full frame
         wcs_full_frame = copy.deepcopy(smap.wcs)
         wcs_full_frame.wcs.crval = np.array([0.0, 0.0])
@@ -180,8 +182,8 @@ def fetch_spikes(smap, *, as_coords=False):
             np.logical_and(
                 np.logical_and(x_coords >= 0, y_coords >= 0),
                 np.logical_and(
-                    x_coords < smap.dimensions.x.value,
-                    y_coords < smap.dimensions.y.value,
+                    x_coords < nx,
+                    y_coords < ny,
                 ),
             ),
         )
