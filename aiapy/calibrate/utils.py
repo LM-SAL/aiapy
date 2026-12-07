@@ -171,7 +171,7 @@ def _select_epoch_from_correction_table(
         )
     # Select the epoch for the given observation time
     if obstime is None:
-        obstime = table["T_START"][0]
+        obstime = table["T_START"].min()
     obstime_in_epoch = np.logical_and(obstime >= table["T_START"], obstime < table["T_STOP"])
     if not obstime_in_epoch.any():
         msg = f"No valid calibration epoch for {obstime}"
