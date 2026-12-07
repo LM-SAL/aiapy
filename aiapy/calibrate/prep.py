@@ -97,10 +97,11 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     if nan.any():
         # Reproject finite data so NaN marks only pixels outside the input, then restore
         # NaN where a NaN input pixel contributed. An order-k spline samples k+1 pixels
-        # per axis, so a NaN reaches 2 pixels for orders 2-3 and 3 for orders 4-5.
-        size = {2: 5, 3: 5, 4: 7, 5: 7}.get(order, 1) if algorithm == "interpolation" else 1
+        # per axis, so a NaN reaches 2 pixels for orders 2-3 and 3 for orders 4-5. The
+        # adaptive kernel and rotated exact pixels reach past the neighboring pixel.
+        source = smap._new_instance(np.where(nan, np.nanmedian(smap.data), smap.data), smap.meta)
+        size = {2: 5, 3: 5, 4: 7, 5: 7}.get(order, 1) if algorithm == "interpolation" else 3
         nan = maximum_filter(nan, size=size, mode="constant")
-        source = smap._new_instance(np.where(np.isnan(smap.data), np.nanmedian(smap.data), smap.data), smap.meta)
     smap_l15 = source.reproject_to(header, algorithm=algorithm, **kwargs)
     data = smap_l15.data
     if algorithm == "interpolation":
@@ -112,6 +113,7 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
             smap_l15.wcs,
             order=1,
             shape_out=data.shape,
+            roundtrip_coords=False,
             parallel=kwargs["parallel"],
             block_size=kwargs["block_size"],
         )

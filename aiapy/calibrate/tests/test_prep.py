@@ -96,7 +96,7 @@ def test_register_hmi_on_aia_grid(hmi_map) -> None:
     HMI registers onto the AIA 0.6 arcsec grid so HMI and AIA images overlay pixel for pixel.
     """
     with pytest.warns(AIApyUserWarning, match="Image registration should only be applied to level 1 data"):
-        registered = register(hmi_map, parallel=False)
+        registered = register(hmi_map)
     assert isinstance(registered, HMIMap)
     assert_quantity_allclose(registered.scale, [0.6, 0.6] * u.arcsec / u.pix)
     # Disk center falls on the same pixel grid as a registered full-disk AIA image.
@@ -159,19 +159,21 @@ def test_register_missing(small_aia_map, algorithm, missing) -> None:
     assert np.any(registered.data == (small_aia_map.data.min() if missing is None else missing))
 
 
-@pytest.mark.parametrize("order", [1, 3])
-def test_register_nan_input(small_aia_map, order) -> None:
+@pytest.mark.parametrize("kwargs", [{"order": 1}, {"order": 3}, {"algorithm": "adaptive"}, {"algorithm": "exact"}])
+def test_register_nan_input(small_aia_map, kwargs) -> None:
     data = small_aia_map.data.astype(float)
-    data[15, 20] = np.nan
+    # Far below the median that fills the NaN, so any of the fill left in valid pixels shows
+    data[5, 8] = np.nan
     original_data = data.copy()
     smap = small_aia_map._new_instance(data, small_aia_map.meta)
-    registered = register(smap, order=order, missing=-100)
+    registered = register(smap, missing=-100, **kwargs)
     # A NaN input pixel stays NaN in a small neighborhood; only uncovered pixels take missing
-    assert 0 < np.isnan(registered.data).sum() < 50
+    nan = np.isnan(registered.data)
+    assert 0 < nan.sum() < 50
     assert np.any(registered.data == -100)
-    valid = np.isfinite(registered.data) & (registered.data != -100)
-    assert np.nanmin(smap.data) <= registered.data[valid].min()
-    assert registered.data[valid].max() <= np.nanmax(smap.data)
+    # Every other pixel matches the complete image, to the 1% of the fill a cubic spline spreads further
+    complete = register(small_aia_map, missing=-100, **kwargs)
+    np.testing.assert_allclose(registered.data[~nan], complete.data[~nan], atol=5)
     np.testing.assert_array_equal(smap.data, original_data)
 
 
