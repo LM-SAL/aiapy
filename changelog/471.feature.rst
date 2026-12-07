@@ -1,0 +1,1 @@
+`~aiapy.analysis.isolate_fe18_intensity` takes ``coefficients``, so the polynomial of the warm estimate can be replaced by one fitted to other observations than those of 2010 March 22.
