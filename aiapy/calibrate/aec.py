@@ -58,6 +58,8 @@ def correct_aec(
     saturation_scale : `float`, optional
         Number of saturated pixels (``NSATPIX``) per 1 DN/s of residual signal.
         If `None`, no saturation correction is applied.
+        It needs at least two images of each AEC state, which every other image of a channel
+        (e.g. a 24 s cadence) does not have.
         Frames outside the time range of the other AEC state are extrapolated linearly, as in the IDL routine.
     saturation_shift : `~astropy.units.Quantity`, optional
         Time lag between a saturated image and its residual signal.
@@ -76,6 +78,12 @@ def correct_aec(
     rate = (u.Quantity(table["DATAMEAN"], u.DN) - dn_bias) / exptime
     if saturation_scale is not None:
         # Each image is corrected with the NSATPIX of the images in the other AEC state.
+        if min(aec_on.sum(), (~aec_on).sum()) < 2:
+            msg = (
+                "The saturation correction needs at least two AEC-on and two AEC-off images, "
+                f"got {aec_on.sum()} and {(~aec_on).sum()}."
+            )
+            raise ValueError(msg)
         residual = np.asarray(table["NSATPIX"]) / saturation_scale * u.DN / u.s
         shifted = seconds + saturation_shift.to_value(u.s)
         rate[aec_on] -= _interpol(seconds[aec_on], shifted[~aec_on], residual[~aec_on])

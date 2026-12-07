@@ -28,3 +28,7 @@ def test_correct_aec(masked) -> None:
     # The last frame is after the last AEC-off frame, so it is extrapolated like IDL's INTERPOL.
     rate = correct_aec(table, saturation_scale=100, saturation_shift=0 * u.s)
     assert_quantity_allclose(rate, [4.5, 8, 4.5, 6] * u.DN / u.s)
+    # Every other image, as a 24 s cadence returns, holds one AEC state: nothing to interpolate from
+    with pytest.raises(ValueError, match="at least two AEC-on and two AEC-off images, got 0 and 2"):
+        correct_aec(table[::2], saturation_scale=100)
+    assert_quantity_allclose(correct_aec(table[::2]), [5, 5] * u.DN / u.s)
