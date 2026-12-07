@@ -1,4 +1,3 @@
-import re
 import contextlib
 import http.client
 import urllib.error
@@ -87,10 +86,7 @@ def test_correction_table_selection_newest_record() -> None:
 
 
 def test_invalid_correction_table_input() -> None:
-    with pytest.raises(
-        ValueError,
-        match=re.escape("correction_table must be a file path (pathlib.Path), 'JSOC' or 'SSW'. Not -1"),
-    ):
+    with pytest.raises(ValueError, match="source must be a file path, 'JSOC' or 'SSW', not -1"):
         get_correction_table(source=-1)
 
 

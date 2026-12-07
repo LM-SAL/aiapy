@@ -46,8 +46,8 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
 
     .. note::
 
-        Output headers use standard ``PCi_j`` WCS metadata and may differ
-        from the original FITS header.
+        The output header has no ``CROTA2`` or ``PCi_j`` keywords, as the
+        image has no rotation left to describe.
 
     Parameters
     ----------
