@@ -1,0 +1,1 @@
+Added `aiapy.calibrate.desaturate`, which rebuilds the saturated pixels of a level 1 image from its diffraction fringes and masks the pixels that blooming filled.
