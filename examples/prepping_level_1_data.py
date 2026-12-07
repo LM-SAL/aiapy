@@ -8,11 +8,17 @@ rescale them to a common plate scale, and remove the roll angle.
 This process is often referred to as "aia_prep" and the resulting data are typically referred to as level 1.5 data.
 In this example, we will demonstrate how to do this with `aiapy`.
 This corresponds to the ``aia_prep.pro`` procedure as described in the `SDO Analysis Guide <https://www.lmsal.com/sdodocs/doc/dcur/SDOD0060.zip/zip/entry/index.html>`__.
+It also shows how to save the result to a compressed FITS file.
 """
 
+import tempfile
+from pathlib import Path
+
 import matplotlib.pyplot as plt
+import numpy as np
 
 import astropy.units as u
+from astropy.io.fits import CompImageHDU
 
 import sunpy.map
 
@@ -77,7 +83,7 @@ print(aia_map_registered.scale)
 print(aia_map_registered.rotation_matrix)
 
 ###############################################################################
-# Finally, we can plot the exposure-normalized map.
+# We can now plot the level 1.5 map.
 # Note that small negative pixel values are possible because
 # CCD images were taken with a pedestal set at ~100 DN.
 # This pedestal is then subtracted when the JSOC pipeline
@@ -87,5 +93,43 @@ print(aia_map_registered.rotation_matrix)
 fig = plt.figure()
 ax = fig.add_subplot(projection=aia_map_registered)
 aia_map_registered.plot(axes=ax)
+
+###############################################################################
+# Finally, we can save the level 1.5 map to a FITS file.
+# A level 1 file stores the image as compressed 16-bit integers and is about 10 MB.
+# `~aiapy.calibrate.register` returns the image as double precision floating
+# point numbers, which make a file of 134 MB if they are saved as they are.
+#
+# The data do not need double precision, so we first convert them to single
+# precision, which halves the size of the file.
+# We also remove the ``BLANK`` keyword, which marks missing pixels in integer
+# data and is not valid for floating point data.
+
+print(aia_map_registered.data.dtype)
+aia_map_single = sunpy.map.Map(aia_map_registered.data.astype(np.float32), aia_map_registered.meta)
+del aia_map_single.meta["blank"]
+
+###############################################################################
+# Then we save the map as a compressed image by passing ``hdu_type`` to
+# `~sunpy.map.GenericMap.save`.
+# We write the file to a temporary directory here, and read it back to see
+# what compression did to the image.
+
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / "aia_094_level_1.5.fits"
+    aia_map_single.save(path, hdu_type=CompImageHDU)
+    print(f"{path.stat().st_size / 1e6:.0f} MB")
+    aia_map_saved = sunpy.map.Map(path)
+
+###############################################################################
+# Compression makes the file about a fifth of the size, but it does not keep
+# floating point numbers exactly.
+# Each pixel is rounded to a step of one sixteenth of the noise in the image background,
+# so the pixels we read back differ slightly from those we saved.
+# If you need the exact values, leave out ``hdu_type``.
+
+difference = np.abs(aia_map_saved.data - aia_map_single.data)
+print(f"Largest difference: {difference.max():.3f} DN")
+print(f"Median difference: {np.median(difference):.3f} DN")
 
 plt.show()
