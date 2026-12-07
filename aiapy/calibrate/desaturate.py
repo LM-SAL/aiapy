@@ -9,12 +9,49 @@ from scipy import fft, ndimage
 
 import astropy.units as u
 
+from sunpy.map import GenericMap
+
 from aiapy.psf import calculate_psf, filter_mesh_parameters
 
 __all__ = ["desaturate"]
 
 # The charge that a pixel cannot hold bleeds along its detector column, the first axis of a level 1 image
 _ALONG_COLUMN = np.array([[0, 1, 0]] * 3)
+# The pixels at the ends of a bleeding column read under the saturation level, down to this share of it (10000 DN,
+# under which DESAT takes a pixel as good), and the charge fades out over a few pixels more.
+_BLEED_LEVEL = 2 / 3
+_BLEED_MARGIN = 3
+# A frame says how bright a pixel is in another frame only if it was taken this close to it
+_LONGEST_GAP = 60 * u.s
+
+
+def _affected(image, level):
+    """
+    Saturated pixels and the pixels above and below them that hold their
+    charge.
+    """
+    runs, count = ndimage.label(image >= _BLEED_LEVEL * level, structure=_ALONG_COLUMN)
+    saturated = ndimage.maximum(image, runs, np.arange(1, count + 1)) >= level
+    return ndimage.binary_dilation(np.append(False, saturated)[runs], structure=_ALONG_COLUMN, iterations=_BLEED_MARGIN)
+
+
+def _from_other_frames(rates, clean, seconds):
+    """
+    Rate of each pixel at time zero: linear in time between the nearest frames
+    before and after in which the pixel is clean, or the nearest one if there
+    is only one.
+
+    NaN where there is none.
+    """
+    value = np.full((2, rates.shape[1]), np.nan)
+    when = np.full((2, rates.shape[1]), np.nan)
+    # From the furthest frame to the nearest, so that the nearest is written last
+    for frame in np.argsort(-np.abs(seconds)):
+        side = int(seconds[frame] > 0)
+        value[side, clean[frame]] = rates[frame, clean[frame]]
+        when[side, clean[frame]] = seconds[frame]
+    between = value[0] + (value[1] - value[0]) * when[0] / (when[0] - when[1])
+    return np.where(np.isnan(between), np.where(np.isnan(value[0]), value[1], value[0]), between)
 
 
 def _convolve(image, kernel):
@@ -53,69 +90,103 @@ def _local_mean(image, valid, size):
     return np.divide(total, ndimage.uniform_filter(valid.astype(float), size), out=np.ones_like(total), where=valid)
 
 
-@u.quantity_input
-def desaturate(smap, *, psf=None, background=None, saturation_level: u.DN = 15000 * u.DN, iterations=25):
+def _from_fringes(image, affected, flux, psf, spacing, level, iterations):
     """
-    Rebuild the saturated pixels of a level 1 AIA image from its diffraction
-    fringes.
+    Fill the affected pixels that have no flux (NaN) with the light that best
+    explains the diffraction fringes of the image.
+
+    This is the expectation-maximization of :cite:t:`schwartz2014`, with
+    the light in each bleeding run of a column kept equal to the charge
+    recorded there.
+    """
+    unknown = np.isnan(flux)
+    kernel = _fringe_kernel(psf, image.shape, spacing / 2)
+    # The fringes are read where the detector is good, and further from an affected pixel than the core of the PSF
+    good = (ndimage.distance_transform_edt(~affected) > spacing / 2) & (image < _BLEED_LEVEL * level)
+    data = np.where(good, np.clip(image, 0, None), 0)
+    # How much of the fringes of each pixel falls on good pixels
+    reach = _convolve(good.astype(float), kernel.conj())[affected]
+    runs, count = ndimage.label(affected, structure=_ALONG_COLUMN)
+    run = runs[affected] - 1
+    # Blooming moves charge along a column and does not lose it: what the known pixels of a run do not hold is in the
+    # others. Those are the brightest of the run, where the charge came from, so they get no less than they read.
+    # Without this floor, a run whose pixels are at the limit of the converter can leave them nothing.
+    left = np.bincount(run, weights=image[affected] - np.where(unknown, 0, flux), minlength=count)
+    charge = np.maximum(left, np.bincount(run, weights=np.where(unknown, image[affected], 0), minlength=count))
+    flux = np.where(unknown, image[affected], flux)
+    light = np.zeros(image.shape)
+    for _ in range(iterations):
+        light[affected] = flux
+        fringes = _convolve(light, kernel)
+        # What is left of the image without the fringes, averaged over four diffraction orders.
+        # The read noise is about 1 DN, and a background of zero leaves 0 / 0 where there are no fringes.
+        background = np.clip(_local_mean(image - fringes, good, round(4 * spacing)), 1, None)
+        fitted = flux * _convolve(data / (fringes + background), kernel.conj())[affected] / reach
+        total = np.bincount(run, weights=np.where(unknown, fitted, 0), minlength=count)
+        scale = np.divide(charge, total, out=np.zeros(count), where=total > 0)
+        flux = np.where(unknown, fitted * scale[run], flux)
+    return flux
+
+
+@u.quantity_input
+def desaturate(maps, *, psf=None, saturation_level: u.DN = 15000 * u.DN, iterations=10):
+    """
+    Rebuild the saturated pixels of a series of level 1 AIA images.
 
     In a flare, the brightest pixels receive more light than they can hold.
     They saturate, and the charge that they cannot hold bleeds along the
     detector column into pixels that the flare did not saturate ("blooming").
-    The image still records where the light fell, because the mesh of the
-    entrance filter diffracts a known share of it into fringes, far from the
-    flare, that do not saturate :cite:p:`schwartz2014`.
+    During a flare, the automatic exposure control alternates the normal
+    exposure with much shorter ones, in which few or none of these pixels are
+    saturated.
 
-    This function finds the light in the saturated pixels that best explains
-    the fringes, with the same expectation-maximization as
-    :cite:t:`schwartz2014`. As blooming moves charge but does not lose it,
-    the light in each saturated run of a column is kept equal to the charge
-    recorded there, as in :cite:t:`guastavino2019`. The fringes therefore
-    decide where in each run the light fell, and the recorded charge decides
-    how much there was.
+    Each affected pixel of an image is rebuilt from the images taken just
+    before and after it in which that pixel is not affected: its count rate is
+    interpolated linearly in time and multiplied by the exposure time. This
+    uses the short exposures where they are good, as DESAT does for its
+    background :cite:p:`schwartz2014`.
+
+    A pixel that is affected in all images within a minute is rebuilt from
+    the image itself. The mesh of the entrance filter diffracts a known share
+    of the light that falls on a pixel into fringes far from it, which do not
+    saturate. The light that best explains these fringes is found with the
+    expectation-maximization of :cite:t:`schwartz2014`, with the light in each
+    bleeding run of a column kept equal to the charge that was recorded there,
+    as in :cite:t:`guastavino2019`. These pixels are far less certain and are
+    set in the mask of the map.
 
     .. note::
 
         Apply this to level 1 images only (before `aiapy.calibrate.register`),
         where the columns of the detector are the columns of the image.
 
-    .. note::
-
-        The result is as good as the background under the fringes. By default
-        it is the local mean of what is left of the image without the fringes,
-        which cannot follow structure of the corona smaller than about four
-        diffraction orders. For a flare in front of bright loops, the fringes
-        are fainter than this structure and the rebuilt pixels are uncertain.
-        See the notes below.
-
     Parameters
     ----------
-    smap : `~sunpy.map.sources.AIAMap`
-        Level 1 AIA image, in DN. This can be a cutout or a full-frame image.
-        In a cutout, leave a few hundred pixels around the flare, as only the
-        fringes inside the image can be used.
+    maps : sequence of `~sunpy.map.sources.AIAMap`
+        Level 1 AIA images of one channel, in DN, all with the same pixels of
+        the detector (full frames, or the same cutout of each). Include the
+        short exposures, and the images just before and after those of
+        interest. A single map is taken as a series of one, which is rebuilt
+        from its fringes.
     psf : array-like, optional
-        The point spread function, with its peak at its center.
+        The point spread function, with its peak at its center. It is only
+        used for pixels that are affected in all nearby images.
         Defaults to `None` and it will be calculated with `aiapy.psf.calculate_psf`.
-    background : array-like, optional
-        The image without the fringes of the saturated pixels, with the same
-        shape and unit as ``smap``. Only its values away from the saturated
-        pixels are used. Defaults to `None` and it is estimated from the image.
     saturation_level : `~astropy.units.Quantity`, optional
         Pixels at or above this value are saturated. The default of 15000 DN
         is the one that the ``NSATPIX`` keyword of level 1 images counts with.
     iterations : `int`, optional
-        Number of iterations of the expectation-maximization, defaults to 25.
+        Number of iterations of the expectation-maximization, defaults to 10.
+        More iterations do better when the saturation is heavy and the fringes
+        are bright, and worse when it is light.
 
     Returns
     -------
-    `~sunpy.map.sources.AIAMap`
-        ``smap`` with the saturated pixels rebuilt. All other pixels are
-        unchanged, so the image still has its fringes and can be passed to
-        `aiapy.psf.deconvolve`. Saturated pixels that are rebuilt below
-        ``saturation_level`` were filled by blooming. They are set in the
-        mask of the map, as fringes this faint say little about their value.
-        If no pixel is saturated, ``smap`` itself is returned.
+    `list` of `~sunpy.map.sources.AIAMap`
+        The images in the order they were given, with their affected pixels
+        rebuilt and all other pixels unchanged. The pixels that were rebuilt
+        from the fringes are set in the mask of the map. An image without
+        saturated pixels is returned as it is.
 
     See Also
     --------
@@ -124,62 +195,85 @@ def desaturate(smap, *, psf=None, background=None, saturation_level: u.DN = 1500
 
     Notes
     -----
-    The point spread function is split in two at half the distance between two
-    diffraction orders of the entrance filter. The core inside is what a pixel
-    records of the light that falls on it. The rest are the fringes. Pixels
-    closer to a saturated pixel than this distance are not used, as they hold
-    light of its core.
+    The affected pixels of an image are its saturated pixels and the pixels
+    above and below them in their column, as long as these read over two
+    thirds of the saturation level, and three pixels more. The ends of a
+    bleeding column read under the saturation level: in the images used for
+    the check below, up to 20 pixels beyond a saturated run read between
+    13600 and 15000 DN where a few hundred DN of light fell.
 
-    The method was checked on two 2 s exposures of the X4.9 flare of
-    2014-02-25 (171 Å, 00:46:47 and 00:47:11 UT) against the unsaturated
-    0.04 s exposure taken between them. The charge recorded in the saturated
-    pixels was 82% and 95% of the light that the short exposure has there.
-    This is why the recorded charge is kept: the fringes alone do not say
-    how much light there was, as a small error in the background, summed over
-    the many pixels that the fringes cover, is a large error in the light.
-    The rebuilt peaks were 15% and 11% above the short exposure. Of the light,
-    36% and 39% was in the wrong pixel, against 53% and 54% in the recorded
-    images, and two thirds of the pixels that the short exposure has above the
-    saturation level were rebuilt above it. The flare changed in the 12 s
-    between the exposures, so some of this difference is not an error.
+    The method was checked on six saturated images of four flares (2011-09-06,
+    2012-07-12, 2013-07-08 and 2014-02-25, at 131 and 171 Å) that have a short
+    exposure without saturated pixels 12 s before and after. These two,
+    interpolated to the time of the image, were taken as the truth and
+    withheld, so the nearest images left were 24 to 40 s away. The error is
+    the sum of the absolute differences from the truth over the affected
+    pixels and 40 pixels of their columns, divided by the light there.
 
-    The convolutions are periodic, so fringes that leave one edge of the image
-    come back in on the other.
+    * Rebuilt from the other images, five images had an error of 0.03 to 0.24,
+      against 0.43 to 1.35 as recorded. This is 1.1 to 1.6 times the error of
+      the truth itself, taken as half the difference between the two short
+      exposures. The sixth, at the peak of an impulsive flare, had 0.73, twice
+      the error of its truth.
+    * Rebuilt from the fringes alone, the error was 0.44 to 0.73. That is
+      better than the recorded image in four cases, the same in one and worse
+      in one (0.53 against 0.45).
+    * When only the brightest 3% of the affected pixels were rebuilt from the
+      fringes, the error on those pixels was 0.27 to 0.51, against 0.62 to
+      0.95 as recorded.
+
+    In the one flare where no pixel was at the limit of the converter (16383
+    DN) and the truth is known to better than 10%, the charge recorded in the
+    affected pixels was within about 1% of the light that fell on them. Where
+    pixels were at this limit, 5% to 25% of the light was missing from the
+    recorded charge, so pixels that are rebuilt from the fringes are then too
+    faint.
+
+    The convolutions of the fringe fit are periodic, so fringes that leave one
+    edge of the image come back in on the other. In a cutout, leave a few
+    hundred pixels around the flare.
     """
-    if smap.meta["lvl_num"] != 1:
+    maps = [maps] if isinstance(maps, GenericMap) else list(maps)
+    if any(smap.meta["lvl_num"] != 1 for smap in maps):
         msg = "Can only desaturate level 1 data, where the columns of the detector are the columns of the image."
         raise ValueError(msg)
-    image = smap.data.astype(float)
-    level = saturation_level.to_value(smap.unit)
-    saturated = image >= level
-    if not saturated.any():
-        return smap
-    if psf is None:
-        psf = calculate_psf(smap.wavelength)
-    spacing = filter_mesh_parameters()[smap.wavelength]["spacing_e"].to_value(u.pixel)
-    kernel = _fringe_kernel(np.asarray(psf), image.shape, spacing / 2)
-    fit = ndimage.distance_transform_edt(~saturated) > spacing / 2
-    data = np.where(fit, np.clip(image, 0, None), 0)
-    runs, _ = ndimage.label(saturated, structure=_ALONG_COLUMN)
-    run = runs[saturated] - 1
-    charge = np.bincount(run, weights=image[saturated])
-    # How much of the fringes of each saturated pixel falls on pixels that are used
-    reach = _convolve(fit.astype(float), kernel.conj())[saturated]
-    flux = image[saturated]
-    light = np.zeros(image.shape)
-    for _ in range(iterations):
-        light[saturated] = flux
-        fringes = _convolve(light, kernel)
-        # What is left of the image without the fringes, averaged over four diffraction orders.
-        # The read noise is about 1 DN, and a background of zero leaves 0 / 0 where there are no fringes.
-        local = _local_mean(image - fringes, fit, round(4 * spacing)) if background is None else background
-        flux = flux * _convolve(data / (fringes + np.clip(local, 1, None)), kernel.conj())[saturated] / reach
-        flux *= (charge / np.bincount(run, weights=flux))[run]
-    image[saturated] = flux
-    bloomed = saturated & (image < level)
-    return smap._new_instance(
-        image,
-        copy.deepcopy(smap.meta),
-        plot_settings=copy.deepcopy(smap.plot_settings),
-        mask=bloomed if smap.mask is None else smap.mask | bloomed,
-    )
+    if len({smap.wavelength for smap in maps}) > 1:
+        msg = "Can only desaturate images of one channel together."
+        raise ValueError(msg)
+    level = saturation_level.to_value(maps[0].unit)
+    affected = [_affected(smap.data, level) for smap in maps]
+    seconds = np.array([(smap.reference_date - maps[0].reference_date).to_value(u.s) for smap in maps])
+    exposures = [smap.exposure_time.to_value(u.s) for smap in maps]
+    desaturated = []
+    for this, smap in enumerate(maps):
+        pixels = affected[this]
+        if not pixels.any():
+            desaturated.append(smap)
+            continue
+        gap = np.abs(seconds - seconds[this])
+        near = np.flatnonzero((np.arange(len(maps)) != this) & (gap <= _LONGEST_GAP.to_value(u.s)))
+        # The reshape gives the arrays their second axis when no frame is near
+        shape = (near.size, pixels.sum())
+        flux = exposures[this] * _from_other_frames(
+            np.array([maps[frame].data[pixels] / exposures[frame] for frame in near]).reshape(shape),
+            np.array([~affected[frame][pixels] for frame in near], dtype=bool).reshape(shape),
+            seconds[near] - seconds[this],
+        )
+        image = smap.data.astype(float)
+        uncertain = np.zeros(image.shape, dtype=bool)
+        uncertain[pixels] = np.isnan(flux)
+        if uncertain.any():
+            if psf is None:
+                psf = calculate_psf(smap.wavelength)
+            spacing = filter_mesh_parameters()[smap.wavelength]["spacing_e"].to_value(u.pixel)
+            flux = _from_fringes(image, pixels, flux, np.asarray(psf), spacing, level, iterations)
+        image[pixels] = flux
+        desaturated.append(
+            smap._new_instance(
+                image,
+                copy.deepcopy(smap.meta),
+                plot_settings=copy.deepcopy(smap.plot_settings),
+                mask=uncertain if smap.mask is None else smap.mask | uncertain,
+            )
+        )
+    return desaturated
