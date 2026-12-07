@@ -158,6 +158,9 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
     The corrected image is the one the telescope would have taken at the first
     calibration epoch, so ``EFF_AREA`` is set to the effective area at that
     epoch and ``EFF_AR_V`` to the version of the calibration.
+    An image taken through a thick focal-plane filter is corrected too, but
+    keeps both keywords, as the correction table has the effective area
+    through the thin filter only.
 
     Parameters
     ----------
@@ -188,11 +191,14 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
         calibration_version=calibration_version,
     )
     corrected = smap / d
-    table = _select_epoch_from_correction_table(
-        smap.wavelength, smap.date, correction_table, calibration_version=calibration_version
-    )
-    corrected.meta["eff_area"] = table["EFF_AREA"][0].to_value("cm2")
-    corrected.meta["eff_ar_v"] = float(table["VER_NUM"][0])
+    # The degradation is the same through either focal-plane filter, but the table has
+    # the effective area through the thin one only
+    if not smap.meta["wave_str"].endswith("_THICK"):
+        table = _select_epoch_from_correction_table(
+            smap.wavelength, smap.date, correction_table, calibration_version=calibration_version
+        )
+        corrected.meta["eff_area"] = table["EFF_AREA"][0].to_value("cm2")
+        corrected.meta["eff_ar_v"] = float(table["VER_NUM"][0])
     return corrected
 
 

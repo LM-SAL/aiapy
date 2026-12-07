@@ -52,11 +52,23 @@ def update_effective_area(smap, *, correction_table=None, calibration_version=LA
     `~sunpy.map.sources.AIAMap`
         Map with the updated effective area.
 
+    Raises
+    ------
+    ValueError
+        If the image was taken through a thick focal-plane filter, as the
+        correction table has the effective area through the thin filter only.
+
     See Also
     --------
     aiapy.calibrate.estimate_degradation
     aiapy.calibrate.utils.get_correction_table
     """
+    if smap.meta["wave_str"].endswith("_THICK"):
+        msg = (
+            "The correction table has the effective area through the thin focal-plane filter only, "
+            f"and this image was taken through the thick one ({smap.meta['wave_str']})."
+        )
+        raise ValueError(msg)
     if correction_table is None:
         correction_table = get_correction_table()
     table = _select_epoch_from_correction_table(
