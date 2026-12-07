@@ -75,6 +75,37 @@ def test_nominal_effective_area(channel) -> None:
     assert_quantity_allclose(channel.effective_area(), channel._data["effarea"] * u.cm**2, rtol=1e-6)
 
 
+def test_thick_focal_plane_filter(channel) -> None:
+    kwargs = {
+        "instrument_file": channel._instrument_data,
+        "include_crosstalk": False,
+        "correction_table": get_test_filepath("aia_V8_20171210_050627_response_table.txt"),
+        "calibration_version": 8,
+    }
+    thin = Channel(94 * u.angstrom, **kwargs)
+    thick = Channel(94 * u.angstrom, focal_plane_filter="thick", **kwargs)
+    # The effective area is the one stored for the thick filter, 0.718 of the thin one at 94 Å
+    assert_quantity_allclose(thick.effective_area(), thick._data["effarea"] * u.cm**2, rtol=1e-6)
+    area_thin, area_thick = (np.interp(94 * u.angstrom, c.wavelength, c.effective_area()) for c in (thin, thick))
+    assert_quantity_allclose(area_thick / area_thin, 0.718, atol=1e-3)
+    # The degradation and the EVE correction are those of the thin filter, as in SolarSoft
+    obstime = astropy.time.Time("2015-01-01T00:00:00")
+    assert thick.eve_correction(obstime) == thin.eve_correction(obstime)
+    assert thick.degradation(obstime) == thin.degradation(obstime)
+
+
+@pytest.mark.parametrize(
+    ("wavelength", "focal_plane_filter", "match"),
+    [
+        (94, "medium", 'focal_plane_filter must be "thin" or "thick"'),
+        (1600, "thick", "The 1600 Å channel has no thick focal-plane filter"),
+    ],
+)
+def test_invalid_focal_plane_filter(wavelength, focal_plane_filter, match) -> None:
+    with pytest.raises(ValueError, match=match):
+        Channel(wavelength * u.angstrom, focal_plane_filter=focal_plane_filter)
+
+
 @pytest.mark.parametrize(
     ("source", "eve_correction_truth"),
     [
