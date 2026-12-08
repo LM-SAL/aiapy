@@ -82,7 +82,8 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
     ----------
     maps : sequence of `~sunpy.map.sources.AIAMap`
         Level 1 AIA images of one channel, in DN, all with the same pixels of
-        the detector (full frames, or the same cutout of each). Include the
+        the detector (full frames, or the same cutout of each, and not
+        cutouts that follow the Sun). Include the
         short exposures, and the images just before and after those of
         interest.
     saturation_level : `~astropy.units.Quantity`, optional
@@ -155,6 +156,13 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
         raise ValueError(msg)
     if len({smap.wavelength for smap in maps}) > 1:
         msg = "Can only desaturate images of one channel together."
+        raise ValueError(msg)
+    # Cutouts that follow the Sun move across the detector a whole pixel at a time
+    frames = [[*smap.data.shape, smap.meta["crpix1"], smap.meta["crpix2"]] for smap in maps]
+    if np.ptp(frames, axis=0).max() >= 0.5:
+        msg = (
+            "Can only desaturate images of the same pixels of the detector, which cutouts that follow the Sun are not."
+        )
         raise ValueError(msg)
     level = saturation_level.to_value(maps[0].unit)
     affected = [_affected(smap.data, level) for smap in maps]
