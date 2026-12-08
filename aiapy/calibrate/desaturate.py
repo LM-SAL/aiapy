@@ -127,6 +127,23 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
     these images it was 75% to 101% of the light that fell on the affected
     pixels (87% in the median image).
 
+    In use, the short exposures are 12 s away. This was checked at pixels that
+    are good in every image, where the long exposure is its own truth. Over
+    3000 DN and within 10 pixels of the affected ones, the short exposures
+    gave the long one with an error of 0.02 to 0.31 (0.07 in the median
+    image). The long exposure read 0.7% to 1.1% more than the short ones far
+    from the flare, in the 11 images with enough bright pixels there, and
+    about 4% more (100 DN or so) up to 20 pixels beyond the affected pixels
+    along their columns. Neither is corrected: the rebuilt pixels are likely
+    too faint by about 1%, and the pixels beyond the affected ones keep that
+    excess.
+
+    Not every saturated image can be rebuilt. In the header keywords of 20
+    flares, 5% of the saturated normal exposures had no short exposure within
+    a minute, because the exposure control was not alternating in that
+    channel, and in 7% every short exposure within a minute had saturated
+    pixels of its own (0.1% as many, in the median).
+
     A pixel that is rebuilt from a short exposure has the noise of that
     exposure, scaled up by the ratio of the exposure times. For exposures of
     0.015 to 0.03 s this ratio is 100 to 200, and about 1% of the rebuilt
