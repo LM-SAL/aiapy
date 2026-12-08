@@ -108,9 +108,9 @@ def _from_fringes(image, affected, flux, psf, spacing, level, iterations):
     reach = _convolve(good.astype(float), kernel.conj())[affected]
     runs, count = ndimage.label(affected, structure=_ALONG_COLUMN)
     run = runs[affected] - 1
-    # Blooming moves charge along a column and does not lose it: what the known pixels of a run do not hold is in the
-    # others. Those are the brightest of the run, where the charge came from, so they get no less than they read.
-    # Without this floor, a run whose pixels are at the limit of the converter can leave them nothing.
+    # Blooming moves charge along a column: what the known pixels of a run do not hold is taken to be in the others.
+    # Those are the brightest of the run, where the charge came from, so they get no less than they read. Without
+    # this floor they can be left with nothing, since a run records up to a quarter less charge than the light it got.
     left = np.bincount(run, weights=image[affected] - np.where(unknown, 0, flux), minlength=count)
     charge = np.maximum(left, np.bincount(run, weights=np.where(unknown, image[affected], 0), minlength=count))
     flux = np.where(unknown, image[affected], flux)
@@ -202,32 +202,38 @@ def desaturate(maps, *, psf=None, saturation_level: u.DN = 15000 * u.DN, iterati
     the check below, up to 20 pixels beyond a saturated run read between
     13600 and 15000 DN where a few hundred DN of light fell.
 
-    The method was checked on six saturated images of four flares (2011-09-06,
-    2012-07-12, 2013-07-08 and 2014-02-25, at 131 and 171 Å) that have a short
-    exposure without saturated pixels 12 s before and after. These two,
-    interpolated to the time of the image, were taken as the truth and
-    withheld, so the nearest images left were 24 to 40 s away. The error is
-    the sum of the absolute differences from the truth over the affected
-    pixels and 40 pixels of their columns, divided by the light there.
+    The method was checked on 24 saturated images of 13 flares from 2011 to
+    2017 (GOES class C9.7 to X9.3), in all seven EUV channels. Each has a
+    short exposure without saturated pixels 12 s before and after it. These
+    two, interpolated to the time of the image, were taken as the truth and
+    withheld, so the nearest images left were 24 to 40 s away, two to three
+    times further than in use. The error is the sum of the absolute
+    differences from the truth over the affected pixels and 40 pixels of their
+    columns, divided by the light there.
 
-    * Rebuilt from the other images, five images had an error of 0.03 to 0.24,
-      against 0.43 to 1.35 as recorded. This is 1.1 to 1.6 times the error of
-      the truth itself, taken as half the difference between the two short
-      exposures. The sixth, at the peak of an impulsive flare, had 0.73, twice
-      the error of its truth.
-    * Rebuilt from the fringes alone, the error was 0.44 to 0.73. That is
-      better than the recorded image in four cases, the same in one and worse
-      in one (0.53 against 0.45).
+    * Rebuilt from the other images, 22 images had an error of 0.02 to 0.24,
+      against 0.21 to 1.45 as recorded. The other two, at the peak of an
+      impulsive flare, had 0.49 and 0.72. The error was 1.0 to 2.4 times that
+      of the truth itself (median 1.5), taken as half the difference between
+      the two short exposures. A rebuild whose only error is the scatter
+      between short exposures would have about 1.4 times.
+    * With all images given, as in use, no pixel of the 24 series needed the
+      fringes.
+    * Rebuilt from the fringes alone, the error was 0.17 to 0.81. That is
+      better than the recorded image in 16 images, within 0.03 of it in 5 and
+      worse in 3 (by up to 0.09).
     * When only the brightest 3% of the affected pixels were rebuilt from the
-      fringes, the error on those pixels was 0.27 to 0.51, against 0.62 to
-      0.95 as recorded.
+      fringes, the error on those pixels was 0.16 to 0.54, against 0.41 to
+      0.96 as recorded.
 
-    In the one flare where no pixel was at the limit of the converter (16383
-    DN) and the truth is known to better than 10%, the charge recorded in the
-    affected pixels was within about 1% of the light that fell on them. Where
-    pixels were at this limit, 5% to 25% of the light was missing from the
-    recorded charge, so pixels that are rebuilt from the fringes are then too
-    faint.
+    The charge recorded in the affected pixels was 75% to 101% of the light
+    that fell on them (87% in the median image). The pixels that are rebuilt
+    from the fringes are too faint by as much.
+
+    A pixel that is rebuilt from a short exposure has the noise of that
+    exposure, scaled up by the ratio of the exposure times. For exposures of
+    0.015 to 0.03 s this ratio is 100 to 200, and about 1% of the rebuilt
+    pixels of three of the series came out negative, by up to 480 DN.
 
     The convolutions of the fringe fit are periodic, so fringes that leave one
     edge of the image come back in on the other. In a cutout, leave a few
