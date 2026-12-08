@@ -10,7 +10,7 @@ from astropy.io import fits
 from aiapy.data._manager import manager
 from aiapy.psf import jit, lax, np
 from aiapy.psf.utils import filter_mesh_parameters
-from aiapy.utils import detector_dimensions
+from aiapy.utils import EUV_CHANNELS, detector_dimensions
 from aiapy.utils.decorators import validate_channel
 
 __all__ = ["calculate_psf"]
@@ -45,7 +45,7 @@ def _hofmeister_psf_file(channel):
 
 
 @u.quantity_input
-@validate_channel("channel", valid_channels=[94, 131, 171, 193, 211, 304, 335] * u.angstrom)
+@validate_channel("channel", valid_channels=EUV_CHANNELS)
 def calculate_psf(channel: u.angstrom, *, model="grigis2012", use_preflightcore=False, diffraction_orders=None):
     r"""
     Calculate the composite PSF for a given channel, including diffraction and
