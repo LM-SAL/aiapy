@@ -14,7 +14,7 @@ from astropy.wcs.utils import pixel_to_pixel
 from sunpy.map.mapbase import PixelPair
 from sunpy.map.sources.sdo import AIAMap
 
-from aiapy.utils import AIApyUserWarning, detector_dimensions
+from aiapy.utils import FUV_CHANNELS, AIApyUserWarning, detector_dimensions
 from aiapy.utils.net import _get_data_from_jsoc
 
 __all__ = ["fetch_spikes", "respike"]
@@ -151,7 +151,7 @@ def fetch_spikes(smap, *, as_coords=False):
     array-like
         Original intensity values of the spikes
     """
-    series = "aia.lev1_uv_24s" if smap.wavelength in (1600, 1700, 4500) * u.angstrom else "aia.lev1_euv_12s"
+    series = "aia.lev1_uv_24s" if smap.wavelength in FUV_CHANNELS else "aia.lev1_euv_12s"
     file = _get_data_from_jsoc(f"{series}[{smap.date}/12s][WAVELNTH={smap.meta['wavelnth']}]", key=None, seg="spikes")
     spikes = fits.getdata(f"http://jsoc.stanford.edu{file['spikes'][0]}")
     # Loaded as floats, but they are actually integers
