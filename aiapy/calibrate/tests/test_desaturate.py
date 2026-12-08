@@ -4,11 +4,15 @@ import pytest
 import astropy.units as u
 from astropy.coordinates import SkyCoord
 from astropy.time import Time
+from astropy.utils.data import download_file
+
+import sunpy.map
 
 from aiapy.calibrate import desaturate
 from aiapy.calibrate.desaturate import _affected
 from aiapy.tests.helpers import make_aia_map
 
+FLARE = "https://github.com/LM-SAL/aiapy-data/releases/download/v1/aia.lev1_euv_12s.2012-07-12T{}Z.131.image_lev1.fits"
 FULL_WELL = 16383.0
 SATURATION_LEVEL = 15000.0
 
@@ -86,6 +90,31 @@ def test_desaturate_masks_what_no_frame_has():
     late = desaturate([maps[1], _frame(rate, 100, 0.3)])[0]
     assert np.array_equal(late.data, recorded)
     assert late.mask.sum() > (recorded >= SATURATION_LEVEL).sum()
+
+
+@pytest.mark.remote_data
+def test_desaturate_real_flare():
+    # The X1.4 flare of 2012-07-12 at 131 Å: short, long, short, long, short, long and short exposures
+    times = ["163436", "163446", "163500", "163510", "163524", "163534", "163548"]
+    maps = sunpy.map.Map([download_file(FLARE.format(time), cache=True) for time in times])
+    # The short exposures either side of the middle long one have no saturated pixels: they give the truth and are withheld
+    before, target, after = maps[2:5]
+    rates = [smap.data / smap.exposure_time.to_value(u.s) for smap in (before, after)]
+    weight = (target.reference_date - before.reference_date) / (after.reference_date - before.reference_date)
+    truth = ((1 - weight) * rates[0] + weight * rates[1]) * target.exposure_time.to_value(u.s)
+    pixels = _affected(target.data, SATURATION_LEVEL)
+
+    result = desaturate([*maps[:2], target, *maps[5:]])[2]
+
+    assert not result.mask.any()
+    assert np.abs(target.data - truth)[pixels].sum() > 0.5 * truth[pixels].sum()
+    assert np.abs(result.data - truth)[pixels].sum() < 0.05 * truth[pixels].sum()
+
+
+def test_desaturate_needs_the_same_pixels():
+    maps = [make_aia_map(np.zeros((16, 16)), unit=u.DN, level=1, crpix1=crpix1) for crpix1 in (8, 9)]
+    with pytest.raises(ValueError, match="same pixels of the detector"):
+        desaturate(maps)
 
 
 def test_desaturate_needs_one_channel():
