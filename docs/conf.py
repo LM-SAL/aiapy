@@ -5,6 +5,7 @@
 # http://www.sphinx-doc.org/en/master/config
 
 import datetime as dt
+import faulthandler
 import os
 import warnings
 from pathlib import Path
@@ -21,6 +22,11 @@ if on_rtd:
     os.environ["LANG"] = "C"
     os.environ["LC_ALL"] = "C"
     os.environ["PARFIVE_HIDE_PROGRESS"] = "True"
+    # Read the Docs kills a build at 900 s and keeps none of Sphinx's output.
+    # Stop before that, with the stack of every thread, so the log says what stalled.
+    faulthandler.dump_traceback_later(760, exit=True)
+# parfive downloads for sunpy's data manager and for Fido, and by default a download may take forever.
+os.environ.setdefault("PARFIVE_TOTAL_TIMEOUT", "60")
 
 # -- Project information -----------------------------------------------------
 
@@ -137,6 +143,7 @@ copybutton_prompt_is_regexp = True
 
 # -- Options for intersphinx extension ---------------------------------------
 
+intersphinx_timeout = 30  # seconds per reply; the default waits forever
 # Example configuration for intersphinx: refer to the Python standard library.
 intersphinx_mapping = {
     "astropy": ("https://docs.astropy.org/en/stable/", None),
