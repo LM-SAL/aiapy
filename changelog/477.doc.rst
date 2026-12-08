@@ -1,0 +1,1 @@
+Added a gallery example that isolates the Fe XVIII emission in 94 Å images with the fit of Warren et al. (2012), and says for which years the fit holds.

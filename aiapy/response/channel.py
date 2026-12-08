@@ -17,7 +17,7 @@ from aiapy import _SSW_MIRRORS
 from aiapy.calibrate import estimate_degradation
 from aiapy.calibrate.utils import LATEST_CORRECTION_VERSION, _select_epoch_from_correction_table, get_correction_table
 from aiapy.data._manager import manager
-from aiapy.utils import telescope_number
+from aiapy.utils import FUV_CHANNELS, telescope_number
 from aiapy.utils.decorators import validate_channel
 
 __all__ = ["Channel"]
@@ -79,7 +79,7 @@ class Channel:
         """
         Returns True for UV and visible channels 1600, 1700, 4500 Å.
         """
-        return self.channel in [1600, 1700, 4500] * u.angstrom
+        return self.channel in FUV_CHANNELS
 
     def _get_instrument_data(self, instrument_file):
         """
