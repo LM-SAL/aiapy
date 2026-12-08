@@ -1,0 +1,1 @@
+Added `aiapy.utils.EUV_CHANNELS` and `aiapy.utils.FUV_CHANNELS`, the wavelengths of the seven EUV channels and of the 1600, 1700 and 4500 Å channels, so that code can loop over the channels without writing the list out.
