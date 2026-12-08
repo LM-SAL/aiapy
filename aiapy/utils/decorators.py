@@ -10,10 +10,14 @@ import astropy.units as u
 
 __all__ = ["EUV_CHANNELS", "FUV_CHANNELS", "validate_channel"]
 
+# The channels are those of the instrument paper, Lemen et al. (2012).
 # The seven extreme-ultraviolet channels
 EUV_CHANNELS = [94, 131, 171, 193, 211, 304, 335] * u.angstrom
 # The two ultraviolet channels (1600 and 1700 Å) and the visible-light channel (4500 Å)
 FUV_CHANNELS = [1600, 1700, 4500] * u.angstrom
+# An edit in place would change what the functions that read these take as a channel
+EUV_CHANNELS.flags.writeable = False
+FUV_CHANNELS.flags.writeable = False
 _all_channels = [*EUV_CHANNELS, *FUV_CHANNELS]
 
 
