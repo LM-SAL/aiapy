@@ -1,9 +1,9 @@
 """
-=======================================================
-Checking the quality of observations in a time interval
-=======================================================
+====================================
+Checking the quality of observations
+====================================
 
-This example demonstrates how to query the ``QUALITY`` keyword for a time interval and use it to find the images that are not suitable for science.
+This example demonstrates how to query the ``QUALITY`` keyword and use it to find the images that are not suitable for science.
 """
 
 import matplotlib.pyplot as plt
@@ -23,6 +23,7 @@ plt.rcParams["date.converter"] = "concise"
 # AIA does not always observe in its nominal mode. Some images are taken
 # during calibration maneuvers, and others while the Earth or the Moon passes
 # between SDO and the Sun.
+#
 # The ``QUALITY`` keyword in the header of every image records this.
 # It is zero for a nominal image, and otherwise each of its 32 bits flags a
 # different reason, as described in
@@ -30,7 +31,8 @@ plt.rcParams["date.converter"] = "concise"
 #
 # The keyword is stored at the `Joint Science Operations Center (JSOC) <http://jsoc.stanford.edu/>`__,
 # so we can check a time interval before downloading any data.
-# Here we query the JSOC for the metadata of the 171 Å images, one a minute,
+#
+# Here we query the JSOC for the metadata for a set of 171 Å images, one a minute,
 # over two hours on 2019 February 8.
 # This was during one of the two eclipse seasons that SDO has each year, when
 # the Earth blocks its view of the Sun for up to 72 minutes a day.
