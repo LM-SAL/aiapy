@@ -1,0 +1,1 @@
+Added timeouts for downloads and intersphinx to the documentation build, and a traceback when the build stalls on Read the Docs.
