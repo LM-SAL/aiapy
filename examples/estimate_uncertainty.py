@@ -1,7 +1,7 @@
 """
-===========================================
-Estimating the uncertainty on the intensity
-===========================================
+============================
+Estimating the uncertainties
+============================
 
 This example demonstrates how to estimate the uncertainty on the intensity in each pixel of an AIA image.
 """
@@ -22,6 +22,7 @@ from aiapy.calibrate.utils import get_error_table
 # Photons arrive at random (shot noise), the camera adds noise from its dark
 # current and when it is read out, and the counts are rounded to whole numbers
 # and compressed onboard the spacecraft.
+#
 # The `aiapy.calibrate.estimate_error` function combines these into one
 # uncertainty for a given number of counts. This corresponds to the
 # ``aia_bp_estimate_error.pro`` procedure in SSW.
