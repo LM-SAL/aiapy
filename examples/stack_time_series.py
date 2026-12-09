@@ -60,8 +60,8 @@ pointing_table = get_pointing_table()
 
 ###############################################################################
 # For each image, we update the pointing, register it and divide it by its
-# exposure time. A registered full-disk image is 4096 by 4096 double precision
-# numbers, so we keep only the region we are interested in: an active region
+# exposure time. A registered full-disk image is 4096 by 4096 in double precision,
+# so we keep only the region we are interested in: an active region
 # near disk center. Every level 1.5 image has the center of the Sun on the same
 # pixel at the same scale, so the same corners select the same pixels in each.
 
@@ -112,15 +112,10 @@ print(aia_cube[:, 400, 400])
 # :ref:`sunpy:sphx_glr_generated_gallery_map_track_active_region.py`.
 
 fig = plt.figure(figsize=(11, 4.5))
-ax = fig.add_subplot(121, projection=aia_cube[0].wcs)
+ax = fig.add_subplot(111, projection=aia_cube[0].wcs)
 aia_cube[0].plot(axes=ax, **aia_maps_cutout[0].plot_settings)
 ax.set_xlabel("Helioprojective Longitude (Solar-X)")
 ax.set_ylabel("Helioprojective Latitude (Solar-Y)")
 ax.set_title(cube_times[0].isot)
-
-ax = fig.add_subplot(122)
-ax.plot((cube_times - cube_times[0]).to(u.s), aia_cube.data.mean(axis=(1, 2)), "o-")
-ax.set_xlabel("Time since the first image [s]")
-ax.set_ylabel(f"Mean intensity [{aia_cube.unit}]")
 
 plt.show()
