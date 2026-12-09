@@ -76,14 +76,17 @@ for aia_map in aia_maps:
 ###############################################################################
 # Now we can stack the images. The cube needs a WCS with three axes: the two
 # spatial axes of the images and time. The spatial part is the WCS of the first
-# cutout. For the time axis, `~ndcube.extra_coords.TimeTableCoordinate` makes a
+# cutout. We name its two axes, as the cube uses these names to label its plots.
+# For the time axis, `~ndcube.extra_coords.TimeTableCoordinate` makes a
 # WCS that looks the time of each image up in a table, so the times need not be
 # evenly spaced. `~ndcube.wcs.wrappers.CompoundLowLevelWCS` joins the two.
 # A WCS lists its axes in the reverse order of the array, so the spatial WCS
 # goes first and time is the first axis of the array.
 
+spatial_wcs = aia_maps_cutout[0].wcs
+spatial_wcs.wcs.cname = ["Helioprojective Longitude (Solar-X)", "Helioprojective Latitude (Solar-Y)"]
 time_wcs = TimeTableCoordinate(times, physical_types="time", names="time").wcs
-cube_wcs = CompoundLowLevelWCS(aia_maps_cutout[0].wcs, time_wcs)
+cube_wcs = CompoundLowLevelWCS(spatial_wcs, time_wcs)
 aia_cube = NDCube(
     np.stack([aia_map.data for aia_map in aia_maps_cutout]),
     wcs=cube_wcs,
@@ -102,8 +105,11 @@ print(aia_cube[0])
 print(aia_cube[:, 400, 400])
 
 ###############################################################################
-# Finally, we plot the first image of the cube and the mean intensity of the
-# region over the series.
+# Finally, let's animate the cube. For a cube with three axes,
+# `~ndcube.NDCube.plot` returns an animator: it shows the two spatial axes as
+# an image and adds a slider for the time axis, which reads the time since the
+# first image. The ``get_animation`` method of the animator then makes a
+# matplotlib animation that steps through the images.
 #
 # The cube has one spatial WCS, so it treats the Sun as fixed over the series.
 # That is fine for one minute, in which the Sun rotates by about a fifth of a
@@ -111,11 +117,7 @@ print(aia_cube[:, 400, 400])
 # cutout, and the images should be reprojected to follow it: see
 # :ref:`sunpy:sphx_glr_generated_gallery_map_track_active_region.py`.
 
-fig = plt.figure(figsize=(11, 4.5))
-ax = fig.add_subplot(111, projection=aia_cube[0].wcs)
-aia_cube[0].plot(axes=ax, **aia_maps_cutout[0].plot_settings)
-ax.set_xlabel("Helioprojective Longitude (Solar-X)")
-ax.set_ylabel("Helioprojective Latitude (Solar-Y)")
-ax.set_title(cube_times[0].isot)
+animator = aia_cube.plot(**aia_maps_cutout[0].plot_settings)
+ani = animator.get_animation()
 
 plt.show()
