@@ -24,7 +24,7 @@ if on_rtd:
     os.environ["PARFIVE_HIDE_PROGRESS"] = "True"
     # Read the Docs kills a build at 900 s and keeps none of Sphinx's output.
     # Stop before that, with the stack of every thread, so the log says what stalled.
-    faulthandler.dump_traceback_later(760, exit=True)
+    faulthandler.dump_traceback_later(30, exit=True)
 # parfive downloads for sunpy's data manager and for Fido, and by default a download may take forever.
 os.environ.setdefault("PARFIVE_TOTAL_TIMEOUT", "60")
 
