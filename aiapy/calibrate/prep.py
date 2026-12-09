@@ -123,7 +123,8 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     # Reprojection retains only WCS metadata.
     new_meta = copy.deepcopy(smap.meta)
     # The PC matrix written below replaces the older CROTA and CD forms.
-    for key in ("crota1", "crota2", "cd1_1", "cd1_2", "cd2_1", "cd2_2"):
+    # BLANK only applies to integer data, and astropy warns when a floating point image is saved with it.
+    for key in ("crota1", "crota2", "cd1_1", "cd1_2", "cd2_1", "cd2_2", "blank"):
         new_meta.pop(key, None)
     # Keep the input's times; reprojection rewrites them from the reference date.
     new_meta.update({k: v for k, v in smap_l15.meta.items() if not k.startswith(("date", "mjd"))})
