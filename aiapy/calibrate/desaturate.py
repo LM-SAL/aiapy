@@ -95,7 +95,8 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
     `list` of `~sunpy.map.sources.AIAMap`
         The images in the order they were given, with their affected pixels
         rebuilt and all other pixels unchanged. The affected pixels that could
-        not be rebuilt are set in the mask of the map. An image without
+        not be rebuilt are set in the mask of the map, and ``NSATPIX`` is the
+        number of them at or above ``saturation_level``. An image without
         saturated pixels is returned as it is.
 
     Notes
@@ -103,56 +104,25 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
     The affected pixels of an image are its saturated pixels and the pixels
     above and below them in their column, as long as these read over two
     thirds of the saturation level, and three pixels more. The ends of a
-    bleeding column read under the saturation level: in the images used for
-    the check below, up to 20 pixels beyond a saturated run read between
+    bleeding column read under the saturation level: in the images that the
+    method was checked on, up to 20 pixels beyond a saturated run read between
     13600 and 15000 DN where a few hundred DN of light fell.
 
-    The method was checked on 24 saturated images of 13 flares from 2011 to
-    2017 (GOES class C9.7 to X9.3), in all seven EUV channels. Each has a
-    short exposure without saturated pixels 12 s before and after it. These
-    two, interpolated to the time of the image, were taken as the truth and
-    withheld, so the nearest images left were 24 to 40 s away, two to three
-    times further than in use. The error is the sum of the absolute
-    differences from the truth over the affected pixels and 40 pixels of their
-    columns, divided by the light there.
-
-    Rebuilt from the other images, 22 images had an error of 0.02 to 0.24,
-    against 0.21 to 1.45 as recorded. The other two, at the peak of an
-    impulsive flare, had 0.49 and 0.72. The error was 1.0 to 2.5 times that of
-    the truth itself (median 1.5), taken as half the difference between the two
-    short exposures. A rebuild whose only error is the scatter between short
-    exposures would have about 1.4 times. With all images given, as in use,
-    every affected pixel of the 24 series was rebuilt.
-
-    The rebuilt pixels are not scaled to the charge that was recorded: in
-    these images it was 75% to 101% of the light that fell on the affected
-    pixels (87% in the median image).
-
-    In use, the short exposures are 12 s away. This was checked at pixels that
-    are good in every image, where the long exposure is its own truth. Over
-    3000 DN and within 10 pixels of the affected ones, the short exposures
-    gave the long one with an error of 0.02 to 0.31 (0.07 in the median
-    image). The long exposure read 0.7% to 1.1% more than the short ones far
-    from the flare, in the 11 images with enough bright pixels there, and
-    about 4% more (100 DN or so) up to 20 pixels beyond the affected pixels
-    along their columns. Neither is corrected: the rebuilt pixels are likely
-    too faint by about 1%, and the pixels beyond the affected ones keep that
-    excess.
-
-    Not every saturated image can be rebuilt. In the header keywords of 20
-    flares, 5% of the saturated normal exposures had no short exposure within
-    a minute, because the exposure control was not alternating in that
-    channel, and in 7% every short exposure within a minute had saturated
-    pixels of its own (0.1% as many, in the median).
-
     A pixel that is rebuilt from a short exposure has the noise of that
-    exposure, scaled up by the ratio of the exposure times. For exposures of
-    0.015 to 0.03 s this ratio is 100 to 200, and about 1% of the rebuilt
-    pixels of three of the series came out negative, by up to 480 DN.
+    exposure, scaled up by the ratio of the exposure times (100 to 200 for
+    exposures of 0.015 to 0.03 s), so a few rebuilt pixels can come out
+    negative.
+
+    How close the rebuilt pixels come to withheld short exposures and to
+    DESAT, and how often an image cannot be rebuilt, is in
+    :ref:`aiapy-desaturate-validation`.
     """
     maps = [maps] if isinstance(maps, GenericMap) else list(maps)
-    if any(smap.meta["lvl_num"] != 1 for smap in maps):
-        msg = "Can only desaturate level 1 data, where the columns of the detector are the columns of the image."
+    if any(smap.meta.get("lvl_num") != 1 for smap in maps):
+        msg = (
+            "Can only desaturate level 1 data (LVL_NUM of 1), "
+            "where the columns of the detector are the columns of the image."
+        )
         raise ValueError(msg)
     if len({smap.wavelength for smap in maps}) > 1:
         msg = "Can only desaturate images of one channel together."
@@ -178,20 +148,23 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
         near = np.flatnonzero((np.arange(len(maps)) != this) & (gap <= _LONGEST_GAP.to_value(u.s)))
         # The reshape gives the arrays their second axis when no frame is near
         shape = (near.size, pixels.sum())
-        flux = exposures[this] * _from_other_frames(
-            np.array([maps[frame].data[pixels] / exposures[frame] for frame in near]).reshape(shape),
-            np.array([~affected[frame][pixels] for frame in near], dtype=bool).reshape(shape),
-            seconds[near] - seconds[this],
-        )
+        # A frame without an exposure time, or with NaN at a pixel, says nothing about that pixel
+        with np.errstate(divide="ignore", invalid="ignore"):
+            rates = np.array([maps[frame].data[pixels] / exposures[frame] for frame in near]).reshape(shape)
+        clean = np.array([~affected[frame][pixels] for frame in near], dtype=bool).reshape(shape) & np.isfinite(rates)
+        flux = exposures[this] * _from_other_frames(rates, clean, seconds[near] - seconds[this])
         image = smap.data.astype(float)
         # A pixel that no nearby frame has clean keeps what it read
         unknown = np.zeros(image.shape, dtype=bool)
         unknown[pixels] = np.isnan(flux)
         image[pixels] = np.where(np.isnan(flux), image[pixels], flux)
+        meta = copy.deepcopy(smap.meta)
+        # The saturated pixels that are left are those that could not be rebuilt
+        meta["nsatpix"] = int((unknown & (smap.data >= level)).sum())
         desaturated.append(
             smap._new_instance(
                 image,
-                copy.deepcopy(smap.meta),
+                meta,
                 plot_settings=copy.deepcopy(smap.plot_settings),
                 mask=unknown if smap.mask is None else smap.mask | unknown,
             )
