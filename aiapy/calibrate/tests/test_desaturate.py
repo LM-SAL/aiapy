@@ -64,6 +64,24 @@ def test_desaturate_from_other_frames():
         # The rate of each pixel is linear in time, so the short exposures before and after give it exactly
         assert u.allclose(result[frame].data, rates[frame] * exposures[frame])
         assert not result[frame].mask.any()
+        assert result[frame].meta["nsatpix"] == 0
+
+
+def test_desaturate_ignores_rates_that_are_not_finite():
+    # A frame without an exposure time, and NaN in the short exposure nearest to the long one
+    yy, xx = np.mgrid[:96, :96]
+    flare = 6e4 * np.exp(-((xx - 40) ** 2 / (2 * 2**2) + (yy - 50) ** 2 / (2 * 3**2)))
+    seconds = [0, 12, 18, 24, 36]
+    exposures = [0.1, 0.1, 0, 2, 0.1]
+    rates = [100 + xx + flare * (1 + 0.02 * time) for time in seconds]
+    maps = [_frame(*frame) for frame in zip(rates, seconds, exposures, strict=True)]
+    maps[1].data[45:55, 38:43] = np.nan
+
+    result = desaturate(maps)[3]
+
+    # The rate is linear in time, so the short exposure further away gives it exactly
+    assert u.allclose(result.data, rates[3] * exposures[3])
+    assert not result.mask.any()
 
 
 def test_desaturate_masks_what_no_frame_has():
@@ -84,6 +102,8 @@ def test_desaturate_masks_what_no_frame_has():
     assert 10 < no_neighbour.sum() < (recorded >= SATURATION_LEVEL).sum() / 2
     assert np.array_equal(result.mask, no_neighbour)
     assert np.array_equal(result.data[no_neighbour], recorded[no_neighbour])
+    # NSATPIX counts the saturated pixels that are left
+    assert result.meta["nsatpix"] == (recorded[no_neighbour] >= SATURATION_LEVEL).sum() > 10
     assert u.allclose(result.data[~no_neighbour], rate[~no_neighbour] * exposures[1])
 
     # A frame taken more than a minute away is not used
@@ -107,6 +127,8 @@ def test_desaturate_real_flare():
     result = desaturate([*maps[:2], target, *maps[5:]])[2]
 
     assert not result.mask.any()
+    assert target.meta["nsatpix"] > 6000
+    assert result.meta["nsatpix"] == 0
     assert np.abs(target.data - truth)[pixels].sum() > 0.5 * truth[pixels].sum()
     assert np.abs(result.data - truth)[pixels].sum() < 0.05 * truth[pixels].sum()
 
@@ -125,5 +147,9 @@ def test_desaturate_needs_one_channel():
 
 def test_desaturate_needs_level_1():
     smap = make_aia_map(np.full((16, 16), 20000.0), unit=u.DN)
+    with pytest.raises(ValueError, match="Can only desaturate level 1 data"):
+        desaturate(smap)
+    # A header without the keyword is not known to be level 1
+    del smap.meta["lvl_num"]
     with pytest.raises(ValueError, match="Can only desaturate level 1 data"):
         desaturate(smap)
