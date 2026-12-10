@@ -59,11 +59,16 @@ def get_source_spectra(source="solarsoft"):
         Between CHIANTI 9 and 11 the Fe XIV line at 93.614 Å moved to 91.273 Å, out of the
         94 Å passband, which lowers the 94 Å response at log T 6.3 by two thirds; the
         chiantifix does not apply to it.
+        Between log T 6.1 and 6.4 its 94 Å response is 0.18 to 0.56 of that of ``"solarsoft"``
+        with the chiantifix, so take care with 94 Å on its own there.
 
     Returns
     -------
     `sunkit_instruments.response.SourceSpectra`
     """
+    if source not in _EMISSIVITY_FILES:
+        msg = f"source must be one of {', '.join(map(repr, _EMISSIVITY_FILES))}, not {source!r}"
+        raise ValueError(msg)
     with fits.open(manager.get(_EMISSIVITY_FILES[source])) as hdul:
         header = hdul[0].header
         # astype gives native byte order, which xarray needs

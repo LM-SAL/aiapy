@@ -78,6 +78,11 @@ def test_chiantifix_requires_ssw_spectra(spectra_chianti11) -> None:
         get_temperature_response(channel, spectra_chianti11, chiantifix=True)
 
 
+def test_get_source_spectra_unknown_source() -> None:
+    with pytest.raises(ValueError, match="must be one of 'solarsoft', 'chianti11', not 'chianti10'"):
+        get_source_spectra("chianti10")
+
+
 def test_temperature_response_rejects(spectra) -> None:
     # A channel beyond the spectra would give a response of zero
     with pytest.raises(ValueError, match="leaves out the 1600 Å channel"):
