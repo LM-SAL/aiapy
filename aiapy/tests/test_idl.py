@@ -14,11 +14,20 @@ from astropy.table import Table
 from astropy.tests.helper import assert_quantity_allclose
 
 import aiapy.psf
-from aiapy.calibrate import correct_aec, estimate_error, fetch_spikes, register, respike, update_pointing
+from aiapy.calibrate import (
+    correct_aec,
+    correct_degradation,
+    estimate_error,
+    fetch_spikes,
+    register,
+    respike,
+    update_effective_area,
+    update_pointing,
+)
 from aiapy.calibrate.utils import get_correction_table, get_error_table
 from aiapy.response import Channel
 from aiapy.tests.data import get_test_filepath
-from aiapy.tests.helpers import CHANNELS
+from aiapy.tests.helpers import CHANNELS, make_aia_map
 
 FUV_CHANNELS = [1600, 1700, 4500] * u.angstrom
 # An epoch inside the correction table and the latest epoch
@@ -106,6 +115,41 @@ def test_wavelength_response_consistent(idl_environment, channel, kwargs, keywor
     )
     r_ssw = ssw["r"][f"A{channel.to_value('angstrom'):.0f}"][0]["ea"][0] * u.cm**2 * u.DN / u.ph
     assert_quantity_allclose(r, r_ssw, rtol=1e-4, atol=0.0 * u.cm**2 * u.DN / u.ph)
+
+
+@pytest.mark.parametrize("uv", [0, 1])
+def test_effective_area_consistent(idl_environment, uv) -> None:
+    # For each day, aia_bp_get_corrections gives the effective area at the first epoch (ea_eve_t0), which
+    # correct_degradation writes to EFF_AREA, and its ratio to that (ea_over_ea0), for update_effective_area
+    version, respversion = 10, "20201119_190000"
+    ssw = idl_environment.run(
+        """
+        c = aia_bp_get_corrections(version={{ version }}, respversion='{{ respversion }}', utcend='2026-01-01', uv={{ uv }})
+        utc = c.utc & channels = c.channels & ea0 = c.ea_eve_t0 & ratio = c.ea_over_ea0
+        """,
+        args={"version": version, "respversion": respversion, "uv": uv},
+        save_vars=["utc", "channels", "ea0", "ratio"],
+        verbose=False,
+    )
+    kwargs = {
+        "correction_table": get_correction_table(
+            Path(idl_environment.ssw_home) / "sdo/aia/response" / f"aia_V{version}_{respversion}_response_table.txt"
+        ),
+        "calibration_version": version,
+    }
+    compared = 0
+    for i, channel in enumerate(ssw["channels"]):
+        for j in range(3, len(ssw["utc"]), 400):
+            if ssw["ratio"][i, j] == 0:  # IDL leaves a day outside every epoch at zero
+                continue
+            utc = ssw["utc"][j].decode()
+            smap = make_aia_map(np.zeros((2, 2)), int(channel), level=1, **{"date-obs": utc, "t_obs": utc})
+            updated = update_effective_area(smap, **kwargs)
+            corrected = correct_degradation(smap, **kwargs)
+            assert updated.meta["eff_area"] == pytest.approx(ssw["ea0"][i] * ssw["ratio"][i, j], rel=1e-6)
+            assert corrected.meta["eff_area"] == pytest.approx(ssw["ea0"][i], rel=1e-6)
+            compared += 1
+    assert compared > 10 * len(ssw["channels"])
 
 
 @pytest.mark.parametrize("channel", CHANNELS)

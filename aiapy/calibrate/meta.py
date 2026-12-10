@@ -55,18 +55,19 @@ def update_effective_area(smap, *, correction_table=None, calibration_version=LA
     Raises
     ------
     ValueError
-        If the image was taken through a thick focal-plane filter, as the
-        correction table has the effective area through the thin filter only.
+        If the image was taken through a thick focal-plane filter: only the
+        rows of the thin filter are read from the correction table, and the
+        default table has no others.
 
     See Also
     --------
     aiapy.calibrate.estimate_degradation
     aiapy.calibrate.utils.get_correction_table
     """
-    if smap.meta["wave_str"].endswith("_THICK"):
+    if smap.meta.get("wave_str", "").endswith("_THICK"):
         msg = (
-            "The correction table has the effective area through the thin focal-plane filter only, "
-            f"and this image was taken through the thick one ({smap.meta['wave_str']})."
+            f"This image was taken through a thick focal-plane filter ({smap.meta['wave_str']}), and only the "
+            "rows of the thin filter are read from the correction table: the default table, from SSW, has no others."
         )
         raise ValueError(msg)
     if correction_table is None:

@@ -162,20 +162,40 @@ def test_effective_area_without_correction_table(aia_171_test_map, monkeypatch) 
     correction_table = get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
     monkeypatch.setattr("aiapy.calibrate.meta.get_correction_table", lambda: correction_table)
     monkeypatch.setattr("aiapy.calibrate.prep.get_correction_table", lambda: correction_table)
-    assert update_effective_area(aia_171_test_map, calibration_version=8).meta["eff_ar_v"] == 8
-    assert correct_degradation(aia_171_test_map, calibration_version=8).meta["eff_area"] == 3.46641
+    d = estimate_degradation(
+        aia_171_test_map.wavelength, aia_171_test_map.date, correction_table=correction_table, calibration_version=8
+    )
+    updated = update_effective_area(aia_171_test_map, calibration_version=8)
+    corrected = correct_degradation(aia_171_test_map, calibration_version=8)
+    assert updated.meta["eff_area"] == pytest.approx(3.46641 * d[0].value)
+    assert corrected.meta["eff_area"] == 3.46641
+    assert updated.meta["eff_ar_v"] == corrected.meta["eff_ar_v"] == 8
+
+
+def test_effective_area_without_wave_str(aia_171_test_map) -> None:
+    # A header without WAVE_STR, as a synthetic one has, is taken as the thin filter
+    correction_table = get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
+    del aia_171_test_map.meta["wave_str"]
+    updated = update_effective_area(aia_171_test_map, correction_table=correction_table, calibration_version=8)
+    corrected = correct_degradation(aia_171_test_map, correction_table=correction_table, calibration_version=8)
+    assert updated.meta["eff_ar_v"] == corrected.meta["eff_ar_v"] == 8
+    assert corrected.meta["eff_area"] == 3.46641
 
 
 def test_effective_area_thick_filter(aia_171_test_map) -> None:
-    # The correction table has the effective area through the thin filter only
+    # Only the rows of the thin filter are read from the correction table
     correction_table = get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
     aia_171_test_map.meta["wave_str"] = "171_THICK"
-    with pytest.raises(ValueError, match="171_THICK"):
+    with pytest.raises(ValueError, match=r"thick focal-plane filter \(171_THICK\)"):
         update_effective_area(aia_171_test_map, correction_table=correction_table, calibration_version=8)
     corrected = correct_degradation(aia_171_test_map, correction_table=correction_table, calibration_version=8)
     assert corrected.meta["eff_area"] == aia_171_test_map.meta["eff_area"]
     assert corrected.meta["eff_ar_v"] == aia_171_test_map.meta["eff_ar_v"]
-    assert not np.array_equal(corrected.data, aia_171_test_map.data)
+    # The degradation is that of the thin filter
+    d = estimate_degradation(
+        aia_171_test_map.wavelength, aia_171_test_map.date, correction_table=correction_table, calibration_version=8
+    )
+    np.testing.assert_allclose(corrected.data, aia_171_test_map.data / d[0].value)
 
 
 @pytest.mark.remote_data
