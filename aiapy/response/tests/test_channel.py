@@ -208,6 +208,8 @@ def test_effective_area_obstime(channel) -> None:
         assert channel.degradation(obstimes).shape == (2,)
         assert_quantity_allclose(channel.effective_area(obstimes)[1], channel.effective_area(obstime))
         assert channel.wavelength_response(obstime=obstimes).shape == (2, *channel.wavelength.shape)
+        # Times of any shape
+        assert channel.effective_area(obstimes.reshape(2, 1)).shape == (2, 1, *channel.wavelength.shape)
 
 
 @pytest.mark.parametrize(
