@@ -18,6 +18,8 @@ __all__ = ["calculate_psf"]
 # SHA-256 hashes of the revised PSFs of Hofmeister et al. (2025), https://doi.org/10.7910/DVN/DYT4ZL.
 # The Harvard Dataverse refuses the client that the data manager downloads with, so the
 # files are downloaded from unchanged copies in LM-SAL/aiapy-data.
+# The authors' get_diffraction_pattern_aia_revised.py reproduces them to 6e-13 of the light with
+# psf(channel, superres_1d=21, superres_2d=3, replace_grid_parameters={"size": [8192, 8192]}).
 _HOFMEISTER_PSF_URL = "https://github.com/LM-SAL/aiapy-data/releases/download/hofmeister2025-psf/psf_aia_{channel}.fits"
 _HOFMEISTER_PSF_SHA256 = {
     94: "ed2572831cc1ffa244d75cd6328bd5195b5d634a0c0adfa851e55ad43dd2f141",

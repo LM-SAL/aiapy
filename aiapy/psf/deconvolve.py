@@ -133,6 +133,12 @@ def deconvolve(
     if method == "bid":
         img_decon = _bid(img, psf, iterations=iterations, clip_negative=clip_negative)
     else:
+        if psf.shape != img.shape:
+            msg = (
+                f"The PSF must have the shape of the image, {img.shape}, not {psf.shape}. "
+                'Only method="bid" takes a PSF of twice that shape, as the "hofmeister2025" one is.'
+            )
+            raise ValueError(msg)
         if clip_negative:
             img = np.where(img < 0, 0, img)
         if np.any(img < 0):

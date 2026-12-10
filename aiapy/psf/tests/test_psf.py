@@ -1,3 +1,5 @@
+import urllib.request
+
 import numpy as np
 import pytest
 
@@ -5,6 +7,7 @@ import astropy.units as u
 from astropy.io import fits
 
 from aiapy.psf import calculate_psf
+from aiapy.psf.psf import _HOFMEISTER_PSF_SHA256, _HOFMEISTER_PSF_URL
 from aiapy.utils.utils import detector_dimensions
 
 
@@ -30,12 +33,13 @@ def test_psf_hofmeister2025(monkeypatch, tmp_path) -> None:
 
 
 @pytest.mark.remote_data
-def test_psf_hofmeister2025_download() -> None:
-    # One real file (537 MB), to check the address and the hash that the download is pinned to
-    psf = calculate_psf(335 * u.angstrom, model="hofmeister2025")
-    assert psf.shape == (8192, 8192)
-    np.testing.assert_allclose(psf.sum(), 1, rtol=1e-10)
-    assert np.unravel_index(psf.argmax(), psf.shape) == (4096, 4096)
+@pytest.mark.parametrize("channel", _HOFMEISTER_PSF_SHA256)
+def test_psf_hofmeister2025_address(channel) -> None:
+    # A file is 537 MB, so only its address and its size are checked: 8192 by 8192 doubles and a header
+    url = _HOFMEISTER_PSF_URL.format(channel=channel)
+    request = urllib.request.Request(url, method="HEAD")  # NOQA: S310 (fixed https URL)
+    with urllib.request.urlopen(request, timeout=30) as response:  # NOQA: S310 (fixed https URL)
+        assert int(response.headers["Content-Length"]) == 536_875_200
 
 
 def test_psf_invalid_model() -> None:

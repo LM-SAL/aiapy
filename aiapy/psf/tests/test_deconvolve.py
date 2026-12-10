@@ -85,3 +85,6 @@ def test_deconvolve_invalid_input(aia_171_test_map, psf_128) -> None:
         aiapy.psf.deconvolve(aia_171_test_map, psf=psf_128, method="landweber")
     with pytest.raises(ValueError, match="The PSF must have the shape of the image"):
         aiapy.psf.deconvolve(aia_171_test_map, psf=psf_128[:64, :64], method="bid")
+    # Richardson-Lucy takes only a PSF of the shape of the image
+    with pytest.raises(ValueError, match='Only method="bid" takes a PSF of twice that shape'):
+        aiapy.psf.deconvolve(aia_171_test_map, psf=np.zeros((256, 256)))
