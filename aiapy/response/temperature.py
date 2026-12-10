@@ -6,15 +6,15 @@ import numpy as np
 from sunkit_instruments.response import SourceSpectra
 
 import astropy.units as u
-from astropy.constants import c, h
 from astropy.io import fits
 
 from sunpy.time import parse_time
 
 import aiapy.calibrate
 from aiapy.data._manager import manager
+from aiapy.response.channel import Channel
 
-__all__ = ["get_source_spectra", "temperature_response"]
+__all__ = ["get_source_spectra", "get_temperature_response"]
 
 _EMISSIVITY_URL = "https://raw.githubusercontent.com/LM-SAL/backup-files/refs/heads/aia/static/aiapy/"
 _EMISSIVITY_FILES = {"solarsoft": "emissivity_v9", "chianti11": "emissivity_chianti11"}
@@ -46,16 +46,13 @@ def get_source_spectra(source="solarsoft"):
     ``"chianti11"`` boosts both, so its 304 Å response is about 2.7 times SolarSoft's
     at He II temperatures.
     ``meta`` records these settings, and for ``"solarsoft"`` the ``aia_V9_chiantifix.genx``
-    correction used by `temperature_response`.
+    correction used by `get_temperature_response`.
 
     Parameters
     ----------
     source : `str`, optional
         ``"solarsoft"`` is the emissivity that SolarSoft uses, from ``aia_V9_fullemiss.genx``
         (CHIANTI 9.0.1), with each line moved to the nearest grid wavelength.
-        SolarSoft converts it to DN with :math:`hc` = 12398 eV Å, so it is rescaled here by
-        12398 eV Å / :math:`hc`; folding it with the exact :math:`hc` that
-        `aiapy.response.Channel` uses then reproduces SolarSoft.
         ``"chianti11"`` is computed from CHIANTI 11.0.2 with fiasco, with each line shared
         between the two grid wavelengths around it, so folding it with a linearly interpolated
         effective area gives the response at the line's exact wavelength.
@@ -80,8 +77,7 @@ def get_source_spectra(source="solarsoft"):
             "pressure": header["PRESSURE"] * u.K / u.cm**3,
             "fixes": list(header["HISTORY"]),
         }
-        if "EMISFILE" in header:  # SolarSoft's file: its hc and its chiantifix
-            emissivity *= (12398 * u.eV * u.angstrom / (h * c)).to_value(u.dimensionless_unscaled)
+        if "EMISFILE" in header:  # SolarSoft's file has its chiantifix
             chiantifix = hdul["CHIANTIFIX"].data
             meta["source"] = header["EMISFILE"]
             meta["chiantifix"] = {
@@ -93,7 +89,7 @@ def get_source_spectra(source="solarsoft"):
     return SourceSpectra(temperature, wavelength, emissivity, density=meta["pressure"] / temperature, meta=meta)
 
 
-def temperature_response(channel, spectra, obstime=None, *, chiantifix=False):
+def get_temperature_response(channel, spectra, obstime=None, *, chiantifix=False):
     r"""
     Temperature response of an AIA EUV channel.
 
@@ -140,6 +136,16 @@ def temperature_response(channel, spectra, obstime=None, *, chiantifix=False):
     response : `~astropy.units.Quantity`
         In cm5 DN / (pix s). An array ``obstime`` adds a leading time axis.
     """
+    if not isinstance(channel, Channel):
+        msg = f"channel must be an aiapy.response.Channel, not {type(channel).__name__}"
+        raise TypeError(msg)
+    if not spectra.wavelength.min() <= channel.channel <= spectra.wavelength.max():
+        # Folding would give a response of zero
+        msg = (
+            f"The spectra cover {spectra.wavelength.min():.0f} to {spectra.wavelength.max():.0f}, "
+            f"which leaves out the {channel.name} Å channel"
+        )
+        raise ValueError(msg)
     response = spectra.temperature_response(channel)
     if chiantifix:
         if "chiantifix" not in spectra.meta:
@@ -157,7 +163,7 @@ def temperature_response(channel, spectra, obstime=None, *, chiantifix=False):
             correction_table=channel._correction_table,
             calibration_version=channel._calibration_version,
         )
-        response = degradation[:, np.newaxis] * response
+        response = degradation[..., np.newaxis] * response
         if obstime.isscalar:
             response = response[0]
     return spectra.temperature, response

@@ -6,7 +6,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from sunkit_instruments.response import SourceSpectra
 
+import astropy.constants as const
 import astropy.time
 import astropy.units as u
 from astropy.io import fits
@@ -16,7 +18,7 @@ from astropy.tests.helper import assert_quantity_allclose
 import aiapy.psf
 from aiapy.calibrate import correct_aec, estimate_error, fetch_spikes, register, respike, update_pointing
 from aiapy.calibrate.utils import get_correction_table, get_error_table
-from aiapy.response import Channel, get_source_spectra, temperature_response
+from aiapy.response import Channel, get_source_spectra, get_temperature_response
 from aiapy.tests.data import get_test_filepath
 from aiapy.tests.helpers import CHANNELS
 
@@ -75,31 +77,38 @@ def test_error_consistent(idl_environment, channel, n_sample, include_eve, inclu
 @pytest.mark.remote_data
 @pytest.mark.parametrize("channel", [*CHANNELS, *FUV_CHANNELS])
 @pytest.mark.parametrize(
-    ("kwargs", "keywords"),
+    ("kwargs", "keywords", "table"),
     [
-        ({}, ",evenorm=0"),
-        ({"include_crosstalk": False}, ",/noblend,evenorm=0"),
+        ({}, ",evenorm=0", "V8_20171210_050627"),
+        ({"include_crosstalk": False}, ",/noblend,evenorm=0", "V8_20171210_050627"),
         *[
             (
                 {"obstime": t, "include_eve_correction": eve},
                 f",evenorm={int(eve)},timedepend_date='{t.tai.isot}',version=8,respversion='8'",
+                "V8_20171210_050627",
             )
             for t in OBSTIMES
             for eve in (False, True)
         ],
-        ({"include_eve_correction": True}, ",/evenorm,version=8,respversion='8'"),
+        ({"include_eve_correction": True}, ",/evenorm,version=8,respversion='8'", "V8_20171210_050627"),
+        # The current version of the calibration, at the latest epoch
+        (
+            {"obstime": OBSTIMES[1], "include_eve_correction": True},
+            f",/evenorm,timedepend_date='{OBSTIMES[1].tai.isot}',version=10,respversion='20201119_190000'",
+            "V10_20201119_190000",
+        ),
     ],
 )
-def test_wavelength_response_consistent(idl_environment, channel, kwargs, keywords) -> None:
+def test_wavelength_response_consistent(idl_environment, channel, kwargs, keywords, table) -> None:
     if channel == 4500 * u.angstrom and ("obstime" in kwargs or "include_eve_correction" in kwargs):
-        pytest.skip("The version 8 correction table has no 4500 Å calibration")
+        pytest.skip("The correction tables of SSW have no 4500 Å calibration")
     fuv = channel in FUV_CHANNELS
     kwargs = dict(kwargs)
     obstime = kwargs.pop("obstime", None)
     c = Channel(
         channel,
-        correction_table=get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt")),
-        calibration_version=8,
+        correction_table=get_correction_table(get_test_filepath(f"aia_{table}_response_table.txt")),
+        calibration_version=int(table.split("_")[0][1:]),
         **kwargs,
     )
     r = c.wavelength_response(obstime=obstime) / c.pixel_solid_angle
@@ -124,7 +133,13 @@ def test_temperature_response_consistent(idl_environment, channel, obstime, incl
         correction_table=get_correction_table(get_test_filepath("aia_V10_20201119_190000_response_table.txt")),
         calibration_version=10,
     )
-    _, response = temperature_response(c, get_source_spectra(), obstime, chiantifix=chiantifix)
+    spectra = get_source_spectra()
+    # SSW converts photons to DN with hc = 12398 eV Å, so the emissivity is scaled to match it
+    hc_ssw = (12398 * u.eV * u.angstrom / (const.h * const.c)).to_value(u.dimensionless_unscaled)
+    spectra = SourceSpectra(
+        spectra.temperature, spectra.wavelength, spectra.data * hc_ssw, density=spectra.density, meta=spectra.meta
+    )
+    _, response = get_temperature_response(c, spectra, obstime, chiantifix=chiantifix)
     # Always set evenorm: with timedepend_date and no evenorm, IDL waits for input
     keywords = f",evenorm={int(include_eve_correction)}"
     if chiantifix:
