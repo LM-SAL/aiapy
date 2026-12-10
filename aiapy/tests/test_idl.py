@@ -75,31 +75,38 @@ def test_error_consistent(idl_environment, channel, n_sample, include_eve, inclu
 @pytest.mark.remote_data
 @pytest.mark.parametrize("channel", [*CHANNELS, *FUV_CHANNELS])
 @pytest.mark.parametrize(
-    ("kwargs", "keywords"),
+    ("kwargs", "keywords", "table"),
     [
-        ({}, ",evenorm=0"),
-        ({"include_crosstalk": False}, ",/noblend,evenorm=0"),
+        ({}, ",evenorm=0", "V8_20171210_050627"),
+        ({"include_crosstalk": False}, ",/noblend,evenorm=0", "V8_20171210_050627"),
         *[
             (
                 {"obstime": t, "include_eve_correction": eve},
                 f",evenorm={int(eve)},timedepend_date='{t.tai.isot}',version=8,respversion='8'",
+                "V8_20171210_050627",
             )
             for t in OBSTIMES
             for eve in (False, True)
         ],
-        ({"include_eve_correction": True}, ",/evenorm,version=8,respversion='8'"),
+        ({"include_eve_correction": True}, ",/evenorm,version=8,respversion='8'", "V8_20171210_050627"),
+        # The current version of the calibration, at the latest epoch
+        (
+            {"obstime": OBSTIMES[1], "include_eve_correction": True},
+            f",/evenorm,timedepend_date='{OBSTIMES[1].tai.isot}',version=10,respversion='20201119_190000'",
+            "V10_20201119_190000",
+        ),
     ],
 )
-def test_wavelength_response_consistent(idl_environment, channel, kwargs, keywords) -> None:
+def test_wavelength_response_consistent(idl_environment, channel, kwargs, keywords, table) -> None:
     if channel == 4500 * u.angstrom and ("obstime" in kwargs or "include_eve_correction" in kwargs):
-        pytest.skip("The version 8 correction table has no 4500 Å calibration")
+        pytest.skip("The correction tables of SSW have no 4500 Å calibration")
     fuv = channel in FUV_CHANNELS
     kwargs = dict(kwargs)
     obstime = kwargs.pop("obstime", None)
     c = Channel(
         channel,
-        correction_table=get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt")),
-        calibration_version=8,
+        correction_table=get_correction_table(get_test_filepath(f"aia_{table}_response_table.txt")),
+        calibration_version=int(table.split("_")[0][1:]),
         **kwargs,
     )
     r = c.wavelength_response(obstime=obstime) / c.pixel_solid_angle
