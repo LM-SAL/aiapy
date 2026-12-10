@@ -360,6 +360,11 @@ def test_degradation_time_array() -> None:
     assert time_correction.shape == obstime.shape
     for o, tc in zip(obstime, time_correction, strict=True):
         assert tc == estimate_degradation(94 * u.angstrom, o, correction_table=correction_table, calibration_version=8)
+    # Times of any shape
+    time_correction_2d = estimate_degradation(
+        94 * u.angstrom, obstime.reshape(4, 25), correction_table=correction_table, calibration_version=8
+    )
+    np.testing.assert_array_equal(time_correction_2d, time_correction.reshape(4, 25))
 
 
 def test_degradation_deprecated() -> None:
