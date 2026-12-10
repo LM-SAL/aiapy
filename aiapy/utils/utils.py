@@ -2,6 +2,8 @@
 Miscellaneous utility functions.
 """
 
+import textwrap
+
 import numpy as np
 
 import astropy.units as u
@@ -21,8 +23,10 @@ def _add_history(meta, call):
     """
     Append a line to the ``HISTORY`` of a header: the aiapy version and the call that changed the image.
     """
+    # A FITS card holds 72 characters and a longer line is cut there, mid-word, when the map is saved
+    line = "\n".join(textwrap.wrap(f"aiapy {__version__}: {call}", 72, subsequent_indent="  ", break_on_hyphens=False))
     # A header read from a file always has HISTORY; one built in memory need not
-    meta["history"] = f"{meta.get('history', '')}\naiapy {__version__}: {call}".strip()
+    meta["history"] = f"{meta.get('history', '')}\n{line}".strip()
 
 
 # This comes from Table 2 in Section 7.7.6 of the SDO User Guide.

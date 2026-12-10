@@ -85,6 +85,7 @@ def deconvolve(
             AIApyUserWarning,
             stacklevel=2,
         )
+    supplied = "" if psf is None else "psf=<supplied>, "
     if psf is None:
         psf = calculate_psf(smap.wavelength)
     # Center PSF at pixel (0,0)
@@ -94,7 +95,7 @@ def deconvolve(
     psf_conj = np.conj(psf)
     img_decon = _rl_deconvolve(img, psf, psf_conj, iterations=iterations)
     new_meta = copy.deepcopy(smap.meta)
-    _add_history(new_meta, f"deconvolve(iterations={iterations}, clip_negative={clip_negative})")
+    _add_history(new_meta, f"deconvolve({supplied}iterations={iterations}, clip_negative={clip_negative})")
     return smap._new_instance(
         # Always convert back to numpy array
         asarray(img_decon),

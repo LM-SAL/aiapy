@@ -40,9 +40,11 @@ Each function in steps 1 to 5 appends a line to the ``HISTORY`` keyword of the h
 
    HISTORY aiapy 0.13.0: update_pointing()
    HISTORY aiapy 0.13.0: deconvolve(iterations=25, clip_negative=True)
-   HISTORY aiapy 0.13.0: register(missing=None, order=3, algorithm='interpolation')
-   HISTORY aiapy 0.13.0: correct_degradation(calibration_version=10)
+   HISTORY aiapy 0.13.0: register(missing=-8.0, order=3, algorithm='interpolation')
+   HISTORY aiapy 0.13.0: correct_degradation(calibration_version=10), divided by
+   HISTORY   0.7399060987903507
 
-Arguments that are tables or arrays, such as the pointing table or the PSF, are not recorded, and nor are the keyword arguments that `~aiapy.calibrate.register` passes on to `reproject`.
+`~aiapy.calibrate.register` records the fill value it used, `~aiapy.calibrate.correct_degradation` the factor it divided by, and `~aiapy.calibrate.respike` the number of pixels it put back.
+An argument that is a table or an array, such as the pointing table or the PSF, is recorded as ``<supplied>``; the keyword arguments that `~aiapy.calibrate.register` passes on to `reproject` are not recorded.
 Exposure normalization is map arithmetic from `sunpy` and adds no line.
-A FITS card holds 72 characters of text, so a longer line is split over two cards when the map is saved.
+A FITS card holds 72 characters of text, so a longer line continues on the next card, indented by two spaces.

@@ -92,9 +92,9 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     kwargs.setdefault("parallel", smap.data.size > 1024**2)
     kwargs.setdefault("block_size", (1024, 1024) if kwargs["parallel"] else None)
     vmin, vmax = np.nanmin(smap.data), np.nanmax(smap.data)
-    # Recorded as called, before missing is replaced by its default
-    call = f"register(missing={missing}, order={order}, algorithm={algorithm!r})"
     missing = vmin if missing is None else missing
+    # The fill value that is used: the default, the minimum of the input, cannot be read off the output
+    call = f"register(missing={missing}, order={order}, algorithm={algorithm!r})"
     if algorithm == "interpolation":
         kwargs["order"] = order
     nan_mask = np.isnan(smap.data)
@@ -186,7 +186,12 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
         calibration_version=calibration_version,
     )
     corrected = smap / d
-    _add_history(corrected.meta, f"correct_degradation(calibration_version={calibration_version})")
+    # The version alone does not fix the factor: tables of one version differ between sources
+    table = "" if correction_table is None else "correction_table=<supplied>, "
+    _add_history(
+        corrected.meta,
+        f"correct_degradation({table}calibration_version={calibration_version}), divided by {d.to_value().item()!r}",
+    )
     return corrected
 
 

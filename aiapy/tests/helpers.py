@@ -16,6 +16,13 @@ from aiapy.utils import telescope_number
 CHANNELS = [94, 131, 171, 193, 211, 304, 335] * u.angstrom
 
 
+def history(smap):
+    """
+    The ``HISTORY`` of a map with each entry on one line: aiapy wraps its lines to the length of a FITS card.
+    """
+    return smap.meta["history"].replace("\n  ", " ")
+
+
 def make_aia_map(
     data,
     wavelength=171,

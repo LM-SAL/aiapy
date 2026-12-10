@@ -118,7 +118,8 @@ def respike(smap, *, spikes=None):
     new_meta["lvl_num"] = 0.5
     new_meta["comments"] = f"Respike applied; {values.shape[0]} hot pixels reinserted."
     new_meta["nspikes"] = 0
-    _add_history(new_meta, "respike()")
+    call = "respike()" if spikes is None else "respike(spikes=<supplied>)"
+    _add_history(new_meta, f"{call}, {values.shape[0]} pixels reinserted")
     return smap._new_instance(
         new_data,
         new_meta,

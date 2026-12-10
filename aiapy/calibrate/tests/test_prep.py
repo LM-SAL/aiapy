@@ -1,3 +1,4 @@
+import re
 import copy
 from unittest.mock import Mock
 
@@ -18,7 +19,7 @@ from sunpy.util.exceptions import SunpyDeprecationWarning
 from aiapy.calibrate import correct_degradation, degradation, estimate_degradation, register
 from aiapy.calibrate.utils import get_correction_table
 from aiapy.tests.data import get_test_filepath
-from aiapy.tests.helpers import make_aia_map
+from aiapy.tests.helpers import history, make_aia_map
 from aiapy.utils import AIApyUserWarning, detector_dimensions
 
 
@@ -56,10 +57,11 @@ def test_register(lvl_15_map, tmp_path) -> None:
     filename = tmp_path / "registered.fits"
     with pytest.warns(VerifyWarning, match="The 'BLANK' keyword is only applicable to integer data"):
         lvl_15_map.save(filename)
-    assert lvl_15_map.meta["history"].endswith(": register(missing=None, order=3, algorithm='interpolation')")
+    # The fill value that was used is recorded, not the default of None
+    assert re.search(r": register\(missing=-?[\d.]+, order=3, algorithm='interpolation'\)$", history(lvl_15_map))
     for smap in (lvl_15_map, Map(filename)):
-        # Only the start of the line: one longer than a FITS card is split in two when saved
-        assert ": register(" in smap.meta["history"]
+        # The line is wrapped to fit a FITS card, so it is the same after saving
+        assert smap.meta["history"] == lvl_15_map.meta["history"]
         assert smap.data.shape == tuple(detector_dimensions().to_value(u.pix))
         assert_quantity_allclose(smap.reference_pixel, (detector_dimensions() - 1 * u.pix) / 2)
         # Exactly 0.6 arcsec, without round-off from a conversion through degrees
@@ -249,8 +251,9 @@ def test_correct_degradation(aia_171_test_map, source) -> None:
     # If intensity is zero, ratio will be NaN/infinite
     i_valid = aia_171_test_map.data > 0.0
     np.testing.assert_allclose(np.mean(uncorrected_over_corrected[i_valid]), d.to_value())
-    assert original_corrected.meta["history"].endswith(
-        f": correct_degradation(calibration_version={calibration_version})"
+    assert history(original_corrected).endswith(
+        f": correct_degradation(correction_table=<supplied>, calibration_version={calibration_version}),"
+        f" divided by {d.to_value().item()!r}"
     )
     # The line is written to the new map only
     assert aia_171_test_map.meta["history"] == ""

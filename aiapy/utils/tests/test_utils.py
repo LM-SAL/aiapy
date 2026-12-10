@@ -46,3 +46,10 @@ def test_add_history() -> None:
     _add_history(meta, "first()")
     _add_history(meta, "second(a=1)")
     assert meta["history"] == f"aiapy {aiapy.__version__}: first()\naiapy {aiapy.__version__}: second(a=1)"
+    # A line longer than a FITS card is wrapped at a space and its continuation is indented
+    _add_history(meta, f"third({', '.join(f'argument_{i}={i}' for i in range(8))})")
+    third = meta["history"].split("\n")[2:]
+    assert len(third) > 1
+    assert all(len(line) <= 72 for line in third)
+    assert all(line.startswith("  ") for line in third[1:])
+    assert " ".join(line.strip() for line in third).endswith("argument_6=6, argument_7=7)")

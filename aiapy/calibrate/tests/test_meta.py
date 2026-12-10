@@ -6,7 +6,7 @@ from astropy.table import QTable
 from astropy.tests.helper import assert_quantity_allclose
 
 from aiapy.calibrate import update_pointing
-from aiapy.tests.helpers import make_aia_map
+from aiapy.tests.helpers import history, make_aia_map
 from aiapy.utils.exceptions import AIApyUserWarning
 
 
@@ -43,7 +43,7 @@ def test_update_pointing(synthetic_map, synthetic_pointing_table) -> None:
     assert_quantity_allclose(updated.scale, [0.6, 0.6] * u.arcsec / u.pix)
     assert updated.meta["crota2"] == pytest.approx(0.12)
     np.testing.assert_array_equal(updated.data, synthetic_map.data)
-    assert updated.meta["history"].endswith(": update_pointing()")
+    assert history(updated).endswith(": update_pointing(pointing_table=<supplied>)")
 
 
 @pytest.mark.parametrize(
@@ -78,6 +78,7 @@ def test_update_pointing_missing_value(synthetic_map, synthetic_pointing_table) 
     assert updated.meta["crpix1"] == synthetic_map.meta["crpix1"]
     assert updated.meta["x0_mp"] == synthetic_map.meta["x0_mp"]
     assert updated.meta["crpix2"] == synthetic_map.meta["crpix2"] - 1
+    assert history(updated).endswith(", not updated: crpix1, x0_mp")
 
 
 def test_update_pointing_missing_mp_keys(synthetic_map, synthetic_pointing_table) -> None:
@@ -86,6 +87,7 @@ def test_update_pointing_missing_mp_keys(synthetic_map, synthetic_pointing_table
         updated = update_pointing(synthetic_map, pointing_table=synthetic_pointing_table)
     assert updated.reference_pixel.x == synthetic_map.reference_pixel.x
     assert updated.reference_pixel.y == synthetic_map.reference_pixel.y
+    assert history(updated).endswith(", not updated: crpix1, crpix2")
 
 
 def test_update_pointing_no_entry_raises_exception(synthetic_map, synthetic_pointing_table) -> None:
