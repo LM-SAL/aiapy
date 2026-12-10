@@ -6,15 +6,15 @@ import numpy as np
 from sunkit_instruments.response import SourceSpectra
 
 import astropy.units as u
-from astropy.constants import c, h
 from astropy.io import fits
 
 from sunpy.time import parse_time
 
 import aiapy.calibrate
 from aiapy.data._manager import manager
+from aiapy.response.channel import Channel
 
-__all__ = ["get_source_spectra", "temperature_response"]
+__all__ = ["get_source_spectra", "get_temperature_response"]
 
 _EMISSIVITY_URL = (
     "https://raw.githubusercontent.com/LM-SAL/backup-files/refs/heads/aia/static/aiapy/aia_V9_emissivity.fits"
@@ -31,11 +31,8 @@ def get_source_spectra():
     (CHIANTI 9.0.1, Feldman 1992 extended coronal abundances, ``chianti.ioneq``,
     constant pressure of :math:`10^{15}` K cm\\ :sup:`-3`, He II 303.786 Å boosted by 20),
     on a 0.1 Å grid from 1 to 901 Å.
-    SolarSoft converts it to DN with :math:`hc` = 12398 eV Å, so it is rescaled here by
-    12398 eV Å / :math:`hc`; folding it with the exact :math:`hc` that
-    `aiapy.response.Channel` uses then reproduces SolarSoft.
     ``meta`` records these settings and the ``aia_V9_chiantifix.genx`` correction
-    used by `temperature_response`.
+    used by `get_temperature_response`.
 
     Returns
     -------
@@ -47,7 +44,6 @@ def get_source_spectra():
         temperature = 10 ** hdul["TEMPERATURE"].data["logte"].astype(float) * u.K
         wavelength = hdul["WAVELENGTH"].data["wavelength"].astype(float) * u.angstrom
         emissivity = hdul["EMISSIVITY"].data.astype(float) * u.Unit("ph cm3 s-1 sr-1 Angstrom-1")
-        emissivity *= (12398 * u.eV * u.angstrom / (h * c)).to_value(u.dimensionless_unscaled)
         chiantifix = hdul["CHIANTIFIX"].data
         meta = {
             "chianti_version": header["CHIANTI"],
@@ -64,7 +60,7 @@ def get_source_spectra():
     return SourceSpectra(temperature, wavelength, emissivity, density=meta["pressure"] / temperature, meta=meta)
 
 
-def temperature_response(channel, spectra, obstime=None, *, chiantifix=False):
+def get_temperature_response(channel, spectra, obstime=None, *, chiantifix=False):
     r"""
     Temperature response of an AIA EUV channel.
 
@@ -111,6 +107,16 @@ def temperature_response(channel, spectra, obstime=None, *, chiantifix=False):
     response : `~astropy.units.Quantity`
         In cm5 DN / (pix s). An array ``obstime`` adds a leading time axis.
     """
+    if not isinstance(channel, Channel):
+        msg = f"channel must be an aiapy.response.Channel, not {type(channel).__name__}"
+        raise TypeError(msg)
+    if not spectra.wavelength.min() <= channel.channel <= spectra.wavelength.max():
+        # Folding would give a response of zero
+        msg = (
+            f"The spectra cover {spectra.wavelength.min():.0f} to {spectra.wavelength.max():.0f}, "
+            f"which leaves out the {channel.name} Å channel"
+        )
+        raise ValueError(msg)
     response = spectra.temperature_response(channel)
     if chiantifix:
         if "chiantifix" not in spectra.meta:
@@ -128,7 +134,7 @@ def temperature_response(channel, spectra, obstime=None, *, chiantifix=False):
             correction_table=channel._correction_table,
             calibration_version=channel._calibration_version,
         )
-        response = degradation[:, np.newaxis] * response
+        response = degradation[..., np.newaxis] * response
         if obstime.isscalar:
             response = response[0]
     return spectra.temperature, response
