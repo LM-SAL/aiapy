@@ -66,6 +66,8 @@ class Channel(AbstractChannel):
         or ``"thick"``, as in the ``WAVE_STR`` keyword (for example ``94_THICK``).
         Only the EUV channels have a thick filter.
         The degradation and the EVE correction are those of the thin filter, as in SolarSoft.
+        For 131 Å the thick filter passes 0.106 of what the thin one does here, but 0.083 in the
+        ``aia.response`` series at the JSOC, which the ``EFF_AREA`` of level 1 headers follows.
     correction_table : `~astropy.table.Table` or `str`, optional
         Table of correction parameters or path to correction table file.
         If not specified, the latest version is fetched from SSW.
