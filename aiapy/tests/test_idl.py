@@ -6,7 +6,9 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from sunkit_instruments.response import SourceSpectra
 
+import astropy.constants as const
 import astropy.time
 import astropy.units as u
 from astropy.io import fits
@@ -16,7 +18,7 @@ from astropy.tests.helper import assert_quantity_allclose
 import aiapy.psf
 from aiapy.calibrate import correct_aec, estimate_error, fetch_spikes, register, respike, update_pointing
 from aiapy.calibrate.utils import get_correction_table, get_error_table
-from aiapy.response import Channel, get_source_spectra, temperature_response
+from aiapy.response import Channel, get_source_spectra, get_temperature_response
 from aiapy.tests.data import get_test_filepath
 from aiapy.tests.helpers import CHANNELS
 
@@ -131,7 +133,13 @@ def test_temperature_response_consistent(idl_environment, channel, obstime, incl
         correction_table=get_correction_table(get_test_filepath("aia_V10_20201119_190000_response_table.txt")),
         calibration_version=10,
     )
-    _, response = temperature_response(c, get_source_spectra(), obstime, chiantifix=chiantifix)
+    spectra = get_source_spectra()
+    # SSW converts photons to DN with hc = 12398 eV Å, so the emissivity is scaled to match it
+    hc_ssw = (12398 * u.eV * u.angstrom / (const.h * const.c)).to_value(u.dimensionless_unscaled)
+    spectra = SourceSpectra(
+        spectra.temperature, spectra.wavelength, spectra.data * hc_ssw, density=spectra.density, meta=spectra.meta
+    )
+    _, response = get_temperature_response(c, spectra, obstime, chiantifix=chiantifix)
     # Always set evenorm: with timedepend_date and no evenorm, IDL waits for input
     keywords = f",evenorm={int(include_eve_correction)}"
     if chiantifix:
