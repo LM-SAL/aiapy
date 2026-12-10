@@ -59,6 +59,7 @@ def estimate_light_leak(smap, *, light_leak_table=None):
     Raises
     ------
     ValueError
+        If the pixels of the map are not those of level 1 (0.6 arcsec, to within 1%), as after rebinning.
         If the table has no row for the map's ``WAVE_STR`` at its time, or
         if the row is for a flat field other than the map's ``FLAT_REC``: level 1 has taken up a flat field the
         table does not know, and a newer version of the table is needed.
@@ -68,6 +69,14 @@ def estimate_light_leak(smap, *, light_leak_table=None):
     correct_light_leak
     aiapy.calibrate.utils.get_light_leak_table
     """
+    # The leak is that of one level 1 pixel, and a rebinned map does not say whether its pixels were summed or averaged
+    level_1_scale = 0.6 * u.arcsec / u.pix
+    if not u.allclose(u.Quantity(smap.scale), level_1_scale, rtol=0.01):
+        msg = (
+            f"The map has pixels of {u.Quantity(smap.scale)}, not the {level_1_scale} of level 1. "
+            "The leak is that of one level 1 pixel, so correct for it before rebinning the map."
+        )
+        raise ValueError(msg)
     if light_leak_table is None:
         light_leak_table = get_light_leak_table()
     wave_str = smap.meta["wave_str"]

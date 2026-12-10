@@ -42,14 +42,14 @@ def light_leak_table():
 
 
 def leak_map(*, obstime=OBSTIME, wave_str="94_THIN", flat_rec=FLAT_THIN, **kwargs):
-    # A square of 11 x 11 pixels 0.3 solar radii apart, with disk center on the middle one
+    # A square of 11 x 11 level 1 pixels, with disk center on the middle one. The leak depends on the distance from
+    # disk center in solar radii alone, so a Sun of 2 arcsec in radius puts the pixels 0.3 solar radii apart.
     coordinate = SkyCoord(0 * u.arcsec, 0 * u.arcsec, frame="helioprojective", observer="earth", obstime=obstime)
-    rsun_obs = make_aia_map(np.zeros((1, 1)), 94, coordinate=coordinate).rsun_obs.to_value(u.arcsec)
     return make_aia_map(
         np.ones((11, 11)),
         94,
         coordinate=coordinate,
-        scale=0.3 * rsun_obs,
+        rsun_obs=2.0,
         wave_str=wave_str,
         flat_rec=flat_rec,
         **kwargs,
@@ -96,6 +96,8 @@ def test_correct_light_leak(light_leak_table) -> None:
         ({"wave_str": "131_THIN"}, r"The leak table has 0 rows for 131_THIN at"),
         ({"obstime": "2026-10-01T00:00:00"}, r"The leak table has 0 rows for 94_THIN at"),
         ({"flat_rec": "aia.flatfield[:#800]"}, r"a newer version of the table is needed"),
+        # Pixels summed or averaged 4 x 4
+        ({"scale": 2.4}, r"correct for it before rebinning the map"),
     ],
 )
 def test_estimate_light_leak_raises(light_leak_table, kwargs, match) -> None:
