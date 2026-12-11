@@ -4,6 +4,7 @@ import pytest
 import sunpy.map
 
 import aiapy.psf
+from aiapy.tests.helpers import history
 from aiapy.utils import AIApyUserWarning
 
 
@@ -20,6 +21,7 @@ def test_deconvolve_delta_psf(aia_171_positive_map) -> None:
     psf[64, 64] = 1
     map_decon = aiapy.psf.deconvolve(aia_171_positive_map, psf=psf, iterations=5)
     np.testing.assert_allclose(map_decon.data, aia_171_positive_map.data, rtol=1e-10)
+    assert history(map_decon).endswith(": deconvolve(psf=<supplied>, iterations=5, clip_negative=True)")
 
 
 def test_deconvolve_matches_idl(aia_171_positive_map, psf_128) -> None:

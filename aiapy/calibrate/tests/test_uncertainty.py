@@ -65,3 +65,9 @@ def test_flags(include_preflight, include_eve, expectation) -> None:
             include_preflight=include_preflight,
         )
         assert isinstance(errors, u.Quantity)
+
+
+def test_negative_counts_have_no_shot_noise() -> None:
+    # Level 1 images have negative pixels, which gave NaN and a RuntimeWarning
+    errors = estimate_error([-5, 0] * u.DN / u.pix, 171 * u.angstrom, error_table=table_local)
+    assert errors[0] == errors[1]

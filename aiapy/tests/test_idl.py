@@ -20,16 +20,15 @@ from aiapy.calibrate import correct_aec, estimate_error, fetch_spikes, register,
 from aiapy.calibrate.utils import get_correction_table, get_error_table
 from aiapy.response import Channel, get_source_spectra, get_temperature_response
 from aiapy.tests.data import get_test_filepath
-from aiapy.tests.helpers import CHANNELS
+from aiapy.utils import EUV_CHANNELS, FUV_CHANNELS
 
-FUV_CHANNELS = [1600, 1700, 4500] * u.angstrom
 # An epoch inside the correction table and the latest epoch
 OBSTIMES = astropy.time.Time(["2015-01-01T00:00:00", "2025-01-01T00:00:00"], scale="utc")
 
 
 @pytest.mark.parametrize(
     ("channel", "n_sample", "include_eve", "include_chianti"),
-    [(c, n, False, False) for c in [*CHANNELS, *FUV_CHANNELS] for n in (1, 4)]
+    [(c, n, False, False) for c in [*EUV_CHANNELS, *FUV_CHANNELS] for n in (1, 4)]
     + [
         (171 * u.angstrom, 1, True, False),
         (171 * u.angstrom, 1, False, True),
@@ -75,7 +74,7 @@ def test_error_consistent(idl_environment, channel, n_sample, include_eve, inclu
 
 
 @pytest.mark.remote_data
-@pytest.mark.parametrize("channel", [*CHANNELS, *FUV_CHANNELS])
+@pytest.mark.parametrize("channel", [*EUV_CHANNELS, *FUV_CHANNELS])
 @pytest.mark.parametrize(
     ("kwargs", "keywords", "table"),
     [
@@ -123,7 +122,7 @@ def test_wavelength_response_consistent(idl_environment, channel, kwargs, keywor
 
 
 @pytest.mark.remote_data
-@pytest.mark.parametrize("channel", CHANNELS)
+@pytest.mark.parametrize("channel", EUV_CHANNELS)
 @pytest.mark.parametrize("obstime", [None, OBSTIMES[0]])
 @pytest.mark.parametrize(("include_eve_correction", "chiantifix"), [(False, False), (True, False), (True, True)])
 def test_temperature_response_consistent(idl_environment, channel, obstime, include_eve_correction, chiantifix) -> None:
@@ -157,7 +156,7 @@ def test_temperature_response_consistent(idl_environment, channel, obstime, incl
     assert_quantity_allclose(response, r_ssw, rtol=2e-4)
 
 
-@pytest.mark.parametrize("channel", CHANNELS)
+@pytest.mark.parametrize("channel", EUV_CHANNELS)
 @pytest.mark.parametrize("use_preflightcore", [False, True])
 def test_filter_mesh_parameters_consistent(idl_environment, channel, use_preflightcore) -> None:
     ssw = idl_environment.run(
@@ -257,7 +256,7 @@ def test_respike_consistent(idl_environment, aia_193_level1_map, tmp_path) -> No
 
 # For now, we only need the 94 Angstrom PSF
 # In future, we will want to test all channels
-@pytest.fixture(params=[CHANNELS[0]])
+@pytest.fixture(params=[EUV_CHANNELS[0]])
 def psf_idl(idl_environment, request):
     """
     The point spread function as calculated by aia_calc_psf.pro.

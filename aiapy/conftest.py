@@ -18,8 +18,8 @@ from sunpy import log
 from sunpy.data import cache
 
 from aiapy.calibrate.utils import get_correction_table, get_pointing_table
-from aiapy.tests.helpers import CHANNELS, make_aia_map
-from aiapy.utils import detector_dimensions
+from aiapy.tests.helpers import make_aia_map
+from aiapy.utils import EUV_CHANNELS, detector_dimensions
 
 
 @pytest.fixture
@@ -131,7 +131,7 @@ def aia_171_positive_map(aia_171_test_map):
 def psf_94():
     import aiapy.psf  # NOQA: PLC0415
 
-    return aiapy.psf.calculate_psf(CHANNELS[0], use_preflightcore=True)
+    return aiapy.psf.calculate_psf(EUV_CHANNELS[0], use_preflightcore=True)
 
 
 def idl_available() -> bool | None:

@@ -11,6 +11,7 @@ import astropy.units as u
 
 from aiapy.calibrate.utils import get_pointing_table
 from aiapy.utils.exceptions import AIApyUserWarning
+from aiapy.utils.utils import _add_history
 
 __all__ = ["update_pointing"]
 
@@ -64,6 +65,7 @@ def update_pointing(smap, *, pointing_table=None):
             "likely incorrect."
         )
         warnings.warn(msg, AIApyUserWarning, stacklevel=3)
+    call = "update_pointing()" if pointing_table is None else "update_pointing(pointing_table=<supplied>)"
     if pointing_table is None:
         pointing_table = get_pointing_table()
     # Find row in which T_START <= T_OBS < T_STOP
@@ -92,6 +94,8 @@ def update_pointing(smap, *, pointing_table=None):
     i_nearest = np.where(t_obs_in_interval)[0][0]
     w_str = f"{smap.wavelength.to(u.angstrom).value:03.0f}"
     new_meta = copy.deepcopy(smap.meta)
+    # Keywords that the warnings below leave as they were
+    skipped = []
     # Extract new pointing parameters
     # The x0 and y0 keywords denote the location of the center
     # of the Sun in CCD pixel coordinates (0-based), but FITS WCS indexing is
@@ -111,6 +115,7 @@ def update_pointing(smap, *, pointing_table=None):
         warnings.warn(
             "x0_mp and/or y0_mp keywords are missing. Skipping reference pixel update.", AIApyUserWarning, stacklevel=3
         )
+        skipped += ["crpix1", "crpix2"]
     cdelt = pointing_table[f"A_{w_str}_IMSCALE"][i_nearest].to_value("arcsecond / pixel")
     # CROTA2 is the sum of INSTROT and SAT_ROT.
     # See http://jsoc.stanford.edu/~jsoc/keywords/AIA/AIA02840_H_AIA-SDO_FITS_Keyword_Document.pdf
@@ -136,6 +141,7 @@ def update_pointing(smap, *, pointing_table=None):
                 AIApyUserWarning,
                 stacklevel=3,
             )
+            skipped.append(key)
         else:
             new_meta[key] = value
     # sunpy.map.Map converts crota to a PCi_j matrix, so we remove it to force the re-conversion.
@@ -143,4 +149,5 @@ def update_pointing(smap, *, pointing_table=None):
     new_meta.pop("PC1_2")
     new_meta.pop("PC2_1")
     new_meta.pop("PC2_2")
+    _add_history(new_meta, call + (f", not updated: {', '.join(skipped)}" if skipped else ""))
     return smap._new_instance(smap.data, new_meta, plot_settings=smap.plot_settings, mask=smap.mask)
