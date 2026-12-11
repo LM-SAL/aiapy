@@ -11,6 +11,8 @@ import astropy.units as u
 
 from sunpy.map import GenericMap
 
+from aiapy.utils.utils import _add_history
+
 __all__ = ["desaturate"]
 
 # The charge that a pixel cannot hold bleeds along its detector column, the first axis of a level 1 image
@@ -96,8 +98,9 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
         The images in the order they were given, with their affected pixels
         rebuilt and all other pixels unchanged. The affected pixels that could
         not be rebuilt are set in the mask of the map, and ``NSATPIX`` is the
-        number of them at or above ``saturation_level``. An image without
-        saturated pixels is returned as it is.
+        number of them at or above ``saturation_level``. ``HISTORY`` gains a
+        line with the number of pixels rebuilt. An image without saturated
+        pixels is returned as it is.
 
     Notes
     -----
@@ -161,6 +164,11 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
         meta = copy.deepcopy(smap.meta)
         # The saturated pixels that are left are those that could not be rebuilt
         meta["nsatpix"] = int((unknown & (smap.data >= level)).sum())
+        left = f", {unknown.sum()} left as recorded" if unknown.any() else ""
+        _add_history(
+            meta,
+            f"desaturate(saturation_level={saturation_level}), {pixels.sum() - unknown.sum()} pixels rebuilt{left}",
+        )
         desaturated.append(
             smap._new_instance(
                 image,

@@ -10,7 +10,7 @@ import sunpy.map
 
 from aiapy.calibrate import desaturate
 from aiapy.calibrate.desaturate import _affected
-from aiapy.tests.helpers import make_aia_map
+from aiapy.tests.helpers import history, make_aia_map
 
 FLARE = "https://github.com/LM-SAL/aiapy-data/releases/download/v1/aia.lev1_euv_12s.2012-07-12T{}Z.131.image_lev1.fits"
 FULL_WELL = 16383.0
@@ -65,6 +65,10 @@ def test_desaturate_from_other_frames():
         assert u.allclose(result[frame].data, rates[frame] * exposures[frame])
         assert not result[frame].mask.any()
         assert result[frame].meta["nsatpix"] == 0
+        rebuilt = _affected(maps[frame].data, SATURATION_LEVEL).sum()
+        assert history(result[frame]).endswith(f": desaturate(saturation_level=15000.0 DN), {rebuilt} pixels rebuilt")
+        # The line is written to the new map only
+        assert "history" not in maps[frame].meta
 
 
 def test_desaturate_ignores_rates_that_are_not_finite():
@@ -104,6 +108,8 @@ def test_desaturate_masks_what_no_frame_has():
     assert np.array_equal(result.data[no_neighbour], recorded[no_neighbour])
     # NSATPIX counts the saturated pixels that are left
     assert result.meta["nsatpix"] == (recorded[no_neighbour] >= SATURATION_LEVEL).sum() > 10
+    rebuilt = _affected(recorded, SATURATION_LEVEL).sum() - no_neighbour.sum()
+    assert history(result).endswith(f", {rebuilt} pixels rebuilt, {no_neighbour.sum()} left as recorded")
     assert u.allclose(result.data[~no_neighbour], rate[~no_neighbour] * exposures[1])
 
     # A frame taken more than a minute away is not used
