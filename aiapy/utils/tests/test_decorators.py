@@ -2,13 +2,19 @@ import pytest
 
 import astropy.units as u
 
-from aiapy.utils import telescope_number
+from aiapy.utils import EUV_CHANNELS, FUV_CHANNELS, telescope_number
 from aiapy.utils.decorators import _all_channels, validate_channel
 
 
 @validate_channel("channel")
 def identity(channel):
     return channel
+
+
+@pytest.mark.parametrize("channels", [EUV_CHANNELS, FUV_CHANNELS])
+def test_channel_lists_are_read_only(channels) -> None:
+    with pytest.raises(ValueError, match="read-only"):
+        channels[0] = 1 * u.angstrom
 
 
 @pytest.mark.parametrize("channel", _all_channels)
