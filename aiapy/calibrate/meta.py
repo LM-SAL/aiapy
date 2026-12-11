@@ -71,6 +71,7 @@ def update_effective_area(smap, *, correction_table=None, calibration_version=LA
             "rows of the thin filter are read from the correction table: the default table, from SSW, has no others."
         )
         raise ValueError(msg)
+    supplied = "" if correction_table is None else "correction_table=<supplied>, "
     if correction_table is None:
         correction_table = get_correction_table()
     table = _select_epoch_from_correction_table(
@@ -83,6 +84,7 @@ def update_effective_area(smap, *, correction_table=None, calibration_version=LA
     new_meta["eff_area"] = (table["EFF_AREA"][0] * degradation[0]).to_value("cm2")
     # Read from the table, as 4500 Å uses version 3 whichever later version is asked for
     new_meta["eff_ar_v"] = float(table["VER_NUM"][0])
+    _add_history(new_meta, f"update_effective_area({supplied}calibration_version={calibration_version})")
     return smap._new_instance(smap.data, new_meta, plot_settings=smap.plot_settings, mask=smap.mask)
 
 

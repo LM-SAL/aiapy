@@ -149,6 +149,7 @@ def test_update_effective_area(aia_171_test_map) -> None:
     # 3.46641 cm2 is the 171 Å effective area at the first epoch of the version 8 table
     assert updated.meta["eff_area"] == pytest.approx(3.46641 * d[0].value)
     assert updated.meta["eff_ar_v"] == 8
+    assert history(updated).endswith(": update_effective_area(correction_table=<supplied>, calibration_version=8)")
     np.testing.assert_array_equal(updated.data, aia_171_test_map.data)
     # The input is level 1, written with version 3
     assert aia_171_test_map.meta["eff_area"] == 2.419
@@ -174,6 +175,7 @@ def test_effective_area_without_correction_table(aia_171_test_map, monkeypatch) 
     assert corrected.meta["eff_area"] == 3.46641
     assert updated.meta["eff_ar_v"] == corrected.meta["eff_ar_v"] == 8
     # A table that was downloaded is not recorded as supplied
+    assert history(updated).endswith(": update_effective_area(calibration_version=8)")
     assert history(corrected).endswith(
         f": correct_degradation(calibration_version=8), divided by {d.to_value().item()!r}"
     )
