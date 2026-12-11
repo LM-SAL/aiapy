@@ -21,7 +21,9 @@ def test_deconvolve_delta_psf(aia_171_positive_map) -> None:
     psf[64, 64] = 1
     map_decon = aiapy.psf.deconvolve(aia_171_positive_map, psf=psf, iterations=5)
     np.testing.assert_allclose(map_decon.data, aia_171_positive_map.data, rtol=1e-10)
-    assert history(map_decon).endswith(": deconvolve(psf=<supplied>, iterations=5, clip_negative=True)")
+    assert history(map_decon).endswith(
+        ": deconvolve(psf=<supplied>, iterations=5, clip_negative=True, method='richardson_lucy')"
+    )
 
 
 def test_deconvolve_matches_idl(aia_171_positive_map, psf_128) -> None:
@@ -77,6 +79,7 @@ def test_deconvolve_bid_negative_pixels(aia_171_test_map) -> None:
     assert (aia_171_test_map.data < 0).any()
     clipped = aiapy.psf.deconvolve(aia_171_test_map, psf=psf, method="bid", iterations=2)
     np.testing.assert_allclose(clipped.data, np.clip(aia_171_test_map.data, 0, None), atol=1e-9)
+    assert history(clipped).endswith(": deconvolve(psf=<supplied>, iterations=2, clip_negative=True, method='bid')")
     kept = aiapy.psf.deconvolve(aia_171_test_map, psf=psf, method="bid", iterations=2, clip_negative=False)
     np.testing.assert_allclose(kept.data, aia_171_test_map.data, atol=1e-9)
 
