@@ -5,6 +5,7 @@ default.extend-ignore-identifiers-re = [
     "emiss",
     "hsi_",
     "nd",
+    "NDCube",
     "nin",
     "observ",
     "ot",

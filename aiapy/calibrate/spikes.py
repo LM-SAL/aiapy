@@ -16,6 +16,7 @@ from sunpy.map.sources.sdo import AIAMap
 
 from aiapy.utils import FUV_CHANNELS, AIApyUserWarning, detector_dimensions
 from aiapy.utils.net import _get_data_from_jsoc
+from aiapy.utils.utils import _add_history
 
 __all__ = ["fetch_spikes", "respike"]
 
@@ -41,7 +42,7 @@ def respike(smap, *, spikes=None):
 
     .. note::
 
-        This function modifies the ``LVL_NUM``, ``NSPIKES``, and ``COMMENTS``
+        This function modifies the ``LVL_NUM``, ``NSPIKES``, ``COMMENTS`` and ``HISTORY``
         header keywords such that the resulting FITS header will differ
         from the original file.
 
@@ -117,6 +118,8 @@ def respike(smap, *, spikes=None):
     new_meta["lvl_num"] = 0.5
     new_meta["comments"] = f"Respike applied; {values.shape[0]} hot pixels reinserted."
     new_meta["nspikes"] = 0
+    call = "respike()" if spikes is None else "respike(spikes=<supplied>)"
+    _add_history(new_meta, f"{call}, {values.shape[0]} pixels reinserted")
     return smap._new_instance(
         new_data,
         new_meta,

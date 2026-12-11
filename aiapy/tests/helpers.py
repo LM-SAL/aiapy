@@ -14,6 +14,13 @@ from sunpy.map.header_helper import make_fitswcs_header
 from aiapy.utils import FUV_CHANNELS, telescope_number
 
 
+def history(smap):
+    """
+    The ``HISTORY`` of a map with each entry on one line: aiapy wraps its lines to the length of a FITS card.
+    """
+    return smap.meta["history"].replace("\n  ", " ")
+
+
 def make_aia_map(
     data,
     wavelength=171,
