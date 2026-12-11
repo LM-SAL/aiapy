@@ -3,17 +3,21 @@
 Isolating Fe XVIII emission in the AIA 94 Å channel
 ===================================================
 
-The AIA 94 Å channel mixes Fe XVIII 93.9 Å emission, formed near 7 MK, with
-cooler emission. Following :cite:t:`warren2012`, this example estimates and
-subtracts the warm contribution using 171 Å and 193 Å images.
+This example demonstrates how to isolate the Fe XVIII emission in AIA 94 Å
+images with the method of :cite:t:`warren2012`.
 
 .. warning::
 
-    These fixed coefficients were fitted to 2010 March 22 observations. They
-    may not suit other dates or calibrations; check the warm estimate for your data.
+    This method relies on a fit to observations from 2010 March 22, which does
+    not hold for the whole mission. It works for images taken between 2010 and
+    2015. For later images, it overestimates the warm emission (by about 50%
+    from 2021) and the Fe XVIII image comes out negative over most of the
+    solar disk. See `issue 462 <https://github.com/LM-SAL/aiapy/issues/462>`__
+    for the measurements.
 """
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pooch
 
 import astropy.units as u
@@ -22,13 +26,21 @@ from astropy.visualization import AsinhStretch, ImageNormalize, PercentileInterv
 
 import sunpy.map
 
-from aiapy.analysis import isolate_fe18_intensity
 from aiapy.calibrate import correct_degradation, register, update_pointing
 from aiapy.calibrate.utils import get_correction_table, get_pointing_table
 
 ###############################################################################
-# This example uses three hosted level 1 images.
-# For other dates, download the images with ``sunpy.net.Fido``.
+# The 94 Å channel of AIA was designed to observe the Fe XVIII 93.9 Å line,
+# which forms at around 7 MK. However, the channel also picks up emission from
+# much cooler plasma, at 1 to 2 MK, and away from the hot cores of active
+# regions this warm emission makes up most of the signal.
+# :cite:t:`warren2012` showed that the warm emission can be estimated from the
+# 171 Å and 193 Å images, where the cooler plasma dominates. Subtracting that
+# estimate from the 94 Å image leaves the Fe XVIII emission.
+#
+# We will use three full-disk level 1 images from 2011 November 8, taken
+# within 10 seconds of each other. They are hosted online for this example.
+# For other dates, you can download the images with ``sunpy.net.Fido``.
 
 base_url = "https://github.com/LM-SAL/aiapy-data/releases/download/v1/"
 file_94 = pooch.retrieve(
@@ -47,7 +59,10 @@ file_193 = pooch.retrieve(
 map_94, map_171, map_193 = sunpy.map.Map([file_94, file_171, file_193])
 
 ###############################################################################
-# Update pointing, register, correct degradation, and divide by exposure time.
+# Before we can combine the three channels, they need to be on the same pixel
+# grid and in the same units. For each image, we update the pointing, register
+# it, correct it for the degradation of the instrument, and divide it by its
+# exposure time.
 
 pointing_table = get_pointing_table("lmsal")
 correction_table = get_correction_table(source="SSW")
@@ -60,24 +75,46 @@ for level_1_map in (map_94, map_171, map_193):
     level_1_5_maps.append(map_corrected / map_corrected.exposure_time)
 
 ###############################################################################
-# Crop all three channels to the same solar region.
-#
-# The function does not check for alignment or different observation timing.
+# Next, let's crop all three images to an active region just north of disk
+# center.
 
 bottom_left = SkyCoord(-285 * u.arcsec, 19 * u.arcsec, frame=level_1_5_maps[0].coordinate_frame)
 top_right = SkyCoord(265 * u.arcsec, 569 * u.arcsec, frame=level_1_5_maps[0].coordinate_frame)
 m_94, m_171, m_193 = [smap.submap(bottom_left, top_right=top_right) for smap in level_1_5_maps]
 
 ###############################################################################
-# Subtract the warm estimate to isolate Fe XVIII emission.
+# Now we can estimate the warm emission in the 94 Å image. Equation (A1) of
+# :cite:t:`warren2012` gives it as a cubic polynomial in a weighted sum of the
+# 171 Å and 193 Å intensities,
+#
+# .. math::
+#
+#     I_{94,\mathrm{warm}} = 0.39 \sum_{i=0}^{3} a_i
+#     \left[\frac{f I_{171} + (1 - f) I_{193}}{116.54}\right]^i
+#
+# where :math:`a = [-7.31\times10^{-2}, 9.75\times10^{-1}, 9.90\times10^{-2},
+# -2.84\times10^{-3}]` and :math:`f = 0.31`. The two constants, 0.39 and
+# 116.54 DN/s, are the median intensities of the 94 Å image and of the
+# weighted sum in the data that the fit was made on. The paper is not
+# consistent about the limits of the sum, so we take the four coefficients as
+# the powers 0 to 3. We also cap the term in square brackets at 30, because
+# the fit had very little data above that.
 
-fe18_map = isolate_fe18_intensity(m_94, m_171, m_193)
-warm_map = sunpy.map.Map(m_94.data - fe18_map.data, m_94.meta, mask=fe18_map.mask)
+composite = (0.31 * m_171.data + (1 - 0.31) * m_193.data) / 116.54
+warm = 0.39 * np.polynomial.polynomial.polyval(np.minimum(composite, 30), [-7.31e-2, 9.75e-1, 9.90e-2, -2.84e-3])
+warm_map = sunpy.map.Map(warm, m_94.meta)
 
 ###############################################################################
-# Compare the observed 94 Å, estimated warm, and Fe XVIII images.
-#
-# The subtraction highlights the compact hot core.
+# The Fe XVIII emission is what is left of the 94 Å image after we subtract
+# the warm estimate.
+
+fe18_map = m_94 - warm * m_94.unit
+
+###############################################################################
+# Finally, let's plot the 94 Å image, the warm estimate, and the Fe XVIII
+# image with the same scaling. The long loops that fan out from the active region
+# are all in the warm estimate. Only the hot loops in the core of the region
+# are left in the Fe XVIII image.
 
 fig = plt.figure(figsize=(12, 4), layout="compressed")
 fig.get_layout_engine().set(w_pad=0, wspace=0)
@@ -96,7 +133,9 @@ fig.colorbar(image, ax=axes, location="bottom", shrink=0.7, pad=0.03, label="Int
 plt.show()
 
 ###############################################################################
-# During flares, Fe XXIV 192.04 Å can enter the 193 Å channel and bright moss
-# makes the estimate unreliable. The residual can be negative where the warm
-# estimate exceeds the observed 94 Å intensity.
-# One can average aligned images to reduce noise.
+# The Fe XVIII image is negative wherever the warm estimate is larger than the
+# 94 Å intensity, as it is in the dark patches on either side of the core.
+# This method also does not work during flares, when Fe XXIV 192.04 Å emission
+# appears in the 193 Å channel, and it is unreliable over bright moss. The
+# 94 Å image is noisy away from the core, so it can help to average several
+# aligned images before the subtraction.

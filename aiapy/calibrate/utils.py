@@ -25,7 +25,7 @@ from sunpy.time import TimeRange, parse_time
 
 from aiapy import _SSW_MIRRORS
 from aiapy.data._manager import _download_dir, manager
-from aiapy.utils.decorators import validate_channel
+from aiapy.utils.decorators import FUV_CHANNELS, validate_channel
 from aiapy.utils.exceptions import AIApyUserWarning
 from aiapy.utils.net import _get_data_from_jsoc
 
@@ -155,7 +155,7 @@ def _select_epoch_from_correction_table(
     # Select only this channel
     # NOTE: The WAVE_STR prime keys for the aia.response JSOC series for the
     # non-EUV channels do not have a thick/thin designation
-    thin = "_THIN" if channel not in (1600, 1700, 4500) * u.angstrom else ""
+    thin = "_THIN" if channel not in FUV_CHANNELS else ""
     wave = channel.to(u.angstrom).value
     table = correction_table[correction_table["WAVE_STR"] == f"{wave:.0f}{thin}"]
     # 4500 only went to level 3 for calibration.

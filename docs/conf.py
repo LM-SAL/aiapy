@@ -5,6 +5,7 @@
 # http://www.sphinx-doc.org/en/master/config
 
 import datetime as dt
+import faulthandler
 import os
 import warnings
 from pathlib import Path
@@ -21,6 +22,11 @@ if on_rtd:
     os.environ["LANG"] = "C"
     os.environ["LC_ALL"] = "C"
     os.environ["PARFIVE_HIDE_PROGRESS"] = "True"
+    # Read the Docs kills a build at 900 s and keeps none of Sphinx's output.
+    # Stop before that, with the stack of every thread, so the log says what stalled.
+    faulthandler.dump_traceback_later(760, exit=True)
+# parfive downloads for sunpy's data manager and for Fido, and by default a download may take forever.
+os.environ.setdefault("PARFIVE_TOTAL_TIMEOUT", "60")
 
 # -- Project information -----------------------------------------------------
 
@@ -137,11 +143,13 @@ copybutton_prompt_is_regexp = True
 
 # -- Options for intersphinx extension ---------------------------------------
 
+intersphinx_timeout = 30  # seconds per reply; the default waits forever
 # Example configuration for intersphinx: refer to the Python standard library.
 intersphinx_mapping = {
     "astropy": ("https://docs.astropy.org/en/stable/", None),
     "drms": ("https://docs.sunpy.org/projects/drms/en/stable/", None),
     "matplotlib": ("https://matplotlib.org/stable", None),
+    "ndcube": ("https://docs.sunpy.org/projects/ndcube/en/stable/", None),
     "numpy": ("https://numpy.org/doc/stable/", (None, "http://www.astropy.org/astropy-data/intersphinx/numpy.inv")),
     "parfive": ("https://parfive.readthedocs.io/en/stable/", None),
     "pyerfa": ("https://pyerfa.readthedocs.io/en/stable/", None),
@@ -203,6 +211,9 @@ sphinx_gallery_conf = {
     "matplotlib_animations": True,
     "default_thumb_file": PNG_ICON,
     "abort_on_example_error": False,
+    # Examples call plt.show() once, at the end, so earlier blocks end with a matplotlib object.
+    # astropy's time_support() also returns an object, which two examples leave at the end of a block.
+    "ignore_repr_types": r"matplotlib\.|astropy\.visualization\.",
     "plot_gallery": "True",
     "remove_config_comments": True,
     "doc_module": ("aiapy"),
