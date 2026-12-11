@@ -33,6 +33,8 @@ If you want to do any additional data processing steps (e.g., PSF deconvolution)
    * The pointing update should be done prior to image registration as the updated keywords, namely ``CRPIX1`` and ``CRPIX2``, are used in the image registration step.
    * The exposure time normalization and degradation correction (`aiapy.calibrate.correct_degradation`) operations are just scalar multiplication and are thus linear such that their ordering is inconsequential.
    * Exposure time normalization can be performed by simply dividing a map by the exposure time property, ``my_map / my_map.exposure_time``.
+   * `aiapy.calibrate.update_effective_area` only changes the header: it sets the ``EFF_AREA`` and ``EFF_AR_V`` keywords from the current calibration.
+     Use it before the degradation correction, which sets ``EFF_AREA`` to the effective area that the corrected image matches.
 
 Each function in steps 1 to 5 appends a line to the ``HISTORY`` keyword of the header, with the version of ``aiapy`` and the call that was made, so a saved file records how it was processed:
 
@@ -44,6 +46,7 @@ Each function in steps 1 to 5 appends a line to the ``HISTORY`` keyword of the h
    HISTORY aiapy 0.13.0: correct_degradation(calibration_version=10), divided by
    HISTORY   0.7399060987903507
 
+`~aiapy.calibrate.update_effective_area` appends a line too.
 `~aiapy.calibrate.register` records the fill value it used, `~aiapy.calibrate.correct_degradation` the factor it divided by, and `~aiapy.calibrate.respike` the number of pixels it put back.
 An argument that is a table or an array, such as the pointing table or the PSF, is recorded as ``<supplied>``.
 `~aiapy.calibrate.register` also records the keyword arguments that the caller passed on to `reproject`, but not the defaults it fills in itself.

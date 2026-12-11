@@ -166,6 +166,13 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
     `estimate_degradation`. Any keyword arguments that can be passed to
     `estimate_degradation` can also be passed in here.
 
+    The corrected image is the one the telescope would have taken at the first
+    calibration epoch, so ``EFF_AREA`` is set to the effective area at that
+    epoch and ``EFF_AR_V`` to the version of the calibration.
+    An image taken through a thick focal-plane filter is corrected too, but
+    keeps both keywords, as only the rows of the thin filter are read from
+    the correction table.
+
     Parameters
     ----------
     smap : `~sunpy.map.sources.AIAMap`
@@ -186,6 +193,10 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
     --------
     estimate_degradation
     """
+    # The version alone does not fix the factor: tables of one version differ between sources
+    supplied = "" if correction_table is None else "correction_table=<supplied>, "
+    if correction_table is None:
+        correction_table = get_correction_table()
     d = estimate_degradation(
         smap.wavelength,
         smap.date,
@@ -193,11 +204,17 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
         calibration_version=calibration_version,
     )
     corrected = smap / d
-    # The version alone does not fix the factor: tables of one version differ between sources
-    table = "" if correction_table is None else "correction_table=<supplied>, "
+    # The degradation is the same through either focal-plane filter, but only the effective
+    # area through the thin one is read from the table. A header without WAVE_STR is taken as thin.
+    if not smap.meta.get("wave_str", "").endswith("_THICK"):
+        table = _select_epoch_from_correction_table(
+            smap.wavelength, smap.date, correction_table, calibration_version=calibration_version
+        )
+        corrected.meta["eff_area"] = table["EFF_AREA"][0].to_value("cm2")
+        corrected.meta["eff_ar_v"] = float(table["VER_NUM"][0])
     _add_history(
         corrected.meta,
-        f"correct_degradation({table}calibration_version={calibration_version}), divided by {d.to_value().item()!r}",
+        f"correct_degradation({supplied}calibration_version={calibration_version}), divided by {d.to_value().item()!r}",
     )
     return corrected
 

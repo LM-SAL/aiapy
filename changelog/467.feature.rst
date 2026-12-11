@@ -1,0 +1,2 @@
+Added `aiapy.calibrate.update_effective_area`, which sets the ``EFF_AREA`` and ``EFF_AR_V`` keywords of a map from the correction table, as the values in a level 1 header are from the calibration that was current when the file was written.
+`aiapy.calibrate.correct_degradation` now sets the same keywords to the effective area at the first calibration epoch, which is what the corrected image matches, and to the version of the calibration used.
