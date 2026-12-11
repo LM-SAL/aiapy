@@ -11,9 +11,7 @@ from astropy.time import Time
 import sunpy.map
 from sunpy.map.header_helper import make_fitswcs_header
 
-from aiapy.utils import telescope_number
-
-CHANNELS = [94, 131, 171, 193, 211, 304, 335] * u.angstrom
+from aiapy.utils import FUV_CHANNELS, telescope_number
 
 
 def history(smap):
@@ -66,7 +64,7 @@ def make_aia_map(
             # Instrument and channel
             "detector": "AIA",
             "camera": camera,
-            "wave_str": f"{wavelength:g}" + ("" if wavelength in (1600, 1700, 4500) else "_THIN"),
+            "wave_str": f"{wavelength:g}" + ("" if wavelength in FUV_CHANNELS.value else "_THIN"),
             "waveunit": "angstrom",
             # Observation and calibration
             "exptime": exptime,

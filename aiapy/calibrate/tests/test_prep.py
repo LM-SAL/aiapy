@@ -7,7 +7,6 @@ import pytest
 
 import astropy.time
 import astropy.units as u
-from astropy.io.fits.verify import VerifyWarning
 from astropy.tests.helper import assert_quantity_allclose
 from astropy.wcs.utils import pixel_to_pixel
 
@@ -55,8 +54,8 @@ def test_register(lvl_15_map, tmp_path) -> None:
     Check the full-disk level 1.5 grid and calibration metadata, before and after saving.
     """
     filename = tmp_path / "registered.fits"
-    with pytest.warns(VerifyWarning, match="The 'BLANK' keyword is only applicable to integer data"):
-        lvl_15_map.save(filename)
+    # Warnings are errors here, so this also checks that BLANK, which is for integer data, is gone
+    lvl_15_map.save(filename)
     # The fill value that was used is recorded, not the default of None
     assert re.search(r": register\(missing=-?[\d.]+, order=3, algorithm='interpolation'\)$", history(lvl_15_map))
     for smap in (lvl_15_map, Map(filename)):
