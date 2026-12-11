@@ -22,7 +22,7 @@ from aiapy.data._manager import manager
 from aiapy.utils import FUV_CHANNELS, telescope_number
 from aiapy.utils.decorators import validate_channel
 
-__all__ = ["Channel"]
+__all__ = ["Channel", "wavelength_response"]
 
 AIA_INSTRUMENT_FILE = "sdo/aia/response/aia_V{}_{}_fullinst.genx"
 # Most recent version number for instrument response data, there is 9 but its the same as V8.
@@ -478,3 +478,39 @@ class Channel(AbstractChannel):
         # the total (nominal + crosstalk) effective area since the postflight
         # cross-calibration is done on the whole channel including crosstalk.
         return effective_area * self.degradation(obstime=obstime)[..., np.newaxis]
+
+
+def wavelength_response(channel, obstime=None, **kwargs):
+    """
+    Wavelength response of a channel, and the wavelengths it is given at.
+
+    This builds an `aiapy.response.Channel` and calls its
+    ``wavelength_response`` method, for when the channel itself is not needed.
+
+    Parameters
+    ----------
+    channel : `~astropy.units.Quantity`
+        Wavelength of AIA channel.
+    obstime : `~astropy.time.Time`, optional
+        The time, or times, of the observation. If `None` (the default), no
+        time-dependent degradation is applied.
+        An array of times adds a leading time axis to the response.
+    **kwargs
+        Passed to `aiapy.response.Channel`, for example ``include_crosstalk=False``.
+
+    Returns
+    -------
+    wavelength : `~astropy.units.Quantity`
+    response : `~astropy.units.Quantity`
+
+    Examples
+    --------
+    >>> import astropy.units as u
+    >>> from aiapy.response import wavelength_response
+    >>> channel = 171 * u.angstrom
+    >>> wavelength, response = wavelength_response(channel)  # doctest: +REMOTE_DATA
+    >>> response.unit  # doctest: +REMOTE_DATA
+    Unit("cm2 DN sr / (ph pix)")
+    """
+    channel = Channel(channel, **kwargs)
+    return channel.wavelength, channel.wavelength_response(obstime=obstime)
