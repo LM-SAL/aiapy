@@ -188,13 +188,19 @@ def test_register_parallel_defaults(small_aia_map, monkeypatch) -> None:
     large_map = small_aia_map._new_instance(np.broadcast_to(1, (4096, 4096)), small_aia_map.meta)
     reprojection = Mock(return_value=small_aia_map)
     monkeypatch.setattr(large_map, "reproject_to", reprojection)
-    register(large_map)
+    registered = register(large_map)
+    # The defaults that register fills in are not in the line
+    assert history(registered).endswith(": register(missing=1, order=3, algorithm='interpolation')")
     assert reprojection.call_args.kwargs["auto_extent"] is None
     assert reprojection.call_args.kwargs["block_size"] == (1024, 1024)
     assert reprojection.call_args.kwargs["parallel"] is True
     assert reprojection.call_args.kwargs["order"] == 3
     assert reprojection.call_args.kwargs["roundtrip_coords"] is False
-    register(large_map, parallel=False, block_size=(512, 512), order=1)
+    registered = register(large_map, parallel=False, block_size=(512, 512), order=1, kernel="gaussian")
+    # What the caller passed on to reproject is, and a value that is not a number or a string is only marked
+    assert history(registered).endswith(
+        ": register(missing=1, order=1, algorithm='interpolation', parallel=False, block_size=<supplied>, kernel='gaussian')"
+    )
     assert reprojection.call_args.kwargs["block_size"] == (512, 512)
     assert reprojection.call_args.kwargs["parallel"] is False
     assert reprojection.call_args.kwargs["order"] == 1

@@ -48,6 +48,7 @@ Each function in steps 1 to 5 appends a line to the ``HISTORY`` keyword of the h
 
 `~aiapy.calibrate.update_effective_area` appends a line too.
 `~aiapy.calibrate.register` records the fill value it used, `~aiapy.calibrate.correct_degradation` the factor it divided by, and `~aiapy.calibrate.respike` the number of pixels it put back.
-An argument that is a table or an array, such as the pointing table or the PSF, is recorded as ``<supplied>``; the keyword arguments that `~aiapy.calibrate.register` passes on to `reproject` are not recorded.
+An argument that is a table or an array, such as the pointing table or the PSF, is recorded as ``<supplied>``.
+`~aiapy.calibrate.register` also records the keyword arguments that the caller passed on to `reproject`, but not the defaults it fills in itself.
 Exposure normalization is map arithmetic from `sunpy` and adds no line.
 A FITS card holds 72 characters of text, so a longer line continues on the next card, indented by two spaces.
