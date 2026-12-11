@@ -4,7 +4,7 @@ import pytest
 import sunpy.map
 
 import aiapy.psf
-from aiapy.tests.helpers import history
+from aiapy.tests.helpers import history, make_aia_map
 from aiapy.utils import AIApyUserWarning
 
 
@@ -21,7 +21,9 @@ def test_deconvolve_delta_psf(aia_171_positive_map) -> None:
     psf[64, 64] = 1
     map_decon = aiapy.psf.deconvolve(aia_171_positive_map, psf=psf, iterations=5)
     np.testing.assert_allclose(map_decon.data, aia_171_positive_map.data, rtol=1e-10)
-    assert history(map_decon).endswith(": deconvolve(psf=<supplied>, iterations=5, clip_negative=True)")
+    assert history(map_decon).endswith(
+        ": deconvolve(psf=<supplied>, iterations=5, clip_negative=True, method='richardson_lucy')"
+    )
 
 
 def test_deconvolve_matches_idl(aia_171_positive_map, psf_128) -> None:
@@ -50,3 +52,43 @@ def test_deconvolve_negative_pixels(aia_171_test_map, psf_128) -> None:
     np.testing.assert_array_equal(map_decon.data[negative], 0)
     with pytest.warns(AIApyUserWarning, match="Image contains negative intensity values."):
         aiapy.psf.deconvolve(aia_171_test_map, psf=psf_128, iterations=1, clip_negative=False)
+
+
+@pytest.mark.parametrize("psf_size", [16, 32])
+def test_deconvolve_bid_recovers_light_scattered_out_of_the_field(psf_size) -> None:
+    # A bright source in a corner of a 16 x 16 field, and a PSF that spreads 40% of the light evenly
+    truth = np.ones((16, 16))
+    truth[1, 2] = 1000
+    psf = np.full((psf_size, psf_size), 0.4 / psf_size**2)
+    psf[psf_size // 2, psf_size // 2] += 0.6
+    # What the detector records: every pixel of the truth puts a shifted copy of the PSF on it
+    psf_field = np.pad(psf, 16 - psf_size // 2)
+    observed = np.zeros_like(truth)
+    for (y, x), value in np.ndenumerate(truth):
+        observed += value * psf_field[16 - y : 32 - y, 16 - x : 32 - x]
+    # Part of the light left the field, which Richardson-Lucy cannot give back
+    assert observed.sum() < 0.9 * truth.sum()
+    map_decon = aiapy.psf.deconvolve(make_aia_map(observed, 171), psf=psf, method="bid", iterations=40)
+    np.testing.assert_allclose(map_decon.data, truth, rtol=1e-8)
+
+
+def test_deconvolve_bid_negative_pixels(aia_171_test_map) -> None:
+    # With a delta-function PSF the result is the image, with or without its negative pixels
+    psf = np.zeros(aia_171_test_map.data.shape)
+    psf[64, 64] = 1
+    assert (aia_171_test_map.data < 0).any()
+    clipped = aiapy.psf.deconvolve(aia_171_test_map, psf=psf, method="bid", iterations=2)
+    np.testing.assert_allclose(clipped.data, np.clip(aia_171_test_map.data, 0, None), atol=1e-9)
+    assert history(clipped).endswith(": deconvolve(psf=<supplied>, iterations=2, clip_negative=True, method='bid')")
+    kept = aiapy.psf.deconvolve(aia_171_test_map, psf=psf, method="bid", iterations=2, clip_negative=False)
+    np.testing.assert_allclose(kept.data, aia_171_test_map.data, atol=1e-9)
+
+
+def test_deconvolve_invalid_input(aia_171_test_map, psf_128) -> None:
+    with pytest.raises(ValueError, match='method must be "richardson_lucy" or "bid"'):
+        aiapy.psf.deconvolve(aia_171_test_map, psf=psf_128, method="landweber")
+    with pytest.raises(ValueError, match="The PSF must have the shape of the image"):
+        aiapy.psf.deconvolve(aia_171_test_map, psf=psf_128[:64, :64], method="bid")
+    # Richardson-Lucy takes only a PSF of the shape of the image
+    with pytest.raises(ValueError, match='Only method="bid" takes a PSF of twice that shape'):
+        aiapy.psf.deconvolve(aia_171_test_map, psf=np.zeros((256, 256)))

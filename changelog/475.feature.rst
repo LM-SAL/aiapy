@@ -1,0 +1,2 @@
+Added the Basic Iterative Deconvolution of Hofmeister (2024) to `aiapy.psf.deconvolve` as ``method="bid"``, which gives back the light that was scattered out of the field of view, and the revised point spread functions of Hofmeister et al. (2025) to `aiapy.psf.calculate_psf` as ``model="hofmeister2025"``.
+The defaults, the Richardson-Lucy algorithm and the point spread function of the AIA team, are unchanged.
