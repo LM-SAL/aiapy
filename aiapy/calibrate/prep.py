@@ -17,6 +17,7 @@ from sunpy.util.decorators import deprecated
 from aiapy.calibrate.utils import LATEST_CORRECTION_VERSION, _select_epoch_from_correction_table, get_correction_table
 from aiapy.utils import AIApyUserWarning, detector_dimensions
 from aiapy.utils.decorators import validate_channel
+from aiapy.utils.utils import _add_history
 
 __all__ = ["correct_degradation", "degradation", "estimate_degradation", "register"]
 
@@ -92,6 +93,8 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     kwargs.setdefault("block_size", (1024, 1024) if kwargs["parallel"] else None)
     vmin, vmax = np.nanmin(smap.data), np.nanmax(smap.data)
     missing = vmin if missing is None else missing
+    # The fill value that is used: the default, the minimum of the input, cannot be read off the output
+    call = f"register(missing={missing}, order={order}, algorithm={algorithm!r})"
     if algorithm == "interpolation":
         kwargs["order"] = order
     nan_mask = np.isnan(smap.data)
@@ -123,7 +126,8 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     # Reprojection retains only WCS metadata.
     new_meta = copy.deepcopy(smap.meta)
     # The PC matrix written below replaces the older CROTA and CD forms.
-    for key in ("crota1", "crota2", "cd1_1", "cd1_2", "cd2_1", "cd2_2"):
+    # BLANK only applies to integer data, and astropy warns when a floating point image is saved with it.
+    for key in ("crota1", "crota2", "cd1_1", "cd1_2", "cd2_1", "cd2_2", "blank"):
         new_meta.pop(key, None)
     # Keep the input's times; reprojection rewrites them from the reference date.
     new_meta.update({k: v for k, v in smap_l15.meta.items() if not k.startswith(("date", "mjd"))})
@@ -143,6 +147,7 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
             "bitpix": -8 * data.dtype.itemsize,
         }
     )
+    _add_history(new_meta, call)
     return smap._new_instance(data, new_meta, plot_settings=smap.plot_settings)
 
 
@@ -181,7 +186,14 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
         correction_table=correction_table,
         calibration_version=calibration_version,
     )
-    return smap / d
+    corrected = smap / d
+    # The version alone does not fix the factor: tables of one version differ between sources
+    table = "" if correction_table is None else "correction_table=<supplied>, "
+    _add_history(
+        corrected.meta,
+        f"correct_degradation({table}calibration_version={calibration_version}), divided by {d.to_value().item()!r}",
+    )
+    return corrected
 
 
 @u.quantity_input

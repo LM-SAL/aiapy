@@ -69,6 +69,7 @@ jobs:
         - windows: py313
         - macos: py314
         - linux: py313-oldestdeps
+          toxdeps: tox-uv tox-pypi-filter pip
         - linux: py314-devdeps
 
   docs:

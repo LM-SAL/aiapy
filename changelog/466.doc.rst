@@ -1,0 +1,1 @@
+Added a gallery example, :ref:`sphx_glr_generated_gallery_check_quality_flag.py`, which queries the ``QUALITY`` keyword for a time interval and uses `aiapy.utils.check_quality_flag` to find out why images are not nominal.

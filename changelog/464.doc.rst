@@ -1,0 +1,1 @@
+The :ref:`example on preparing level 1 data <sphx_glr_generated_gallery_prepping_level_1_data.py>` now shows how to save the level 1.5 map: convert it to single precision, write it as a compressed image, and see how much the compression changes the pixels.
