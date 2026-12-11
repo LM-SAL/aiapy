@@ -1,3 +1,4 @@
+import re
 import copy
 from unittest.mock import Mock
 
@@ -17,7 +18,7 @@ from sunpy.util.exceptions import SunpyDeprecationWarning
 from aiapy.calibrate import correct_degradation, degradation, estimate_degradation, register
 from aiapy.calibrate.utils import get_correction_table
 from aiapy.tests.data import get_test_filepath
-from aiapy.tests.helpers import make_aia_map
+from aiapy.tests.helpers import history, make_aia_map
 from aiapy.utils import AIApyUserWarning, detector_dimensions
 
 
@@ -55,7 +56,11 @@ def test_register(lvl_15_map, tmp_path) -> None:
     filename = tmp_path / "registered.fits"
     # Warnings are errors here, so this also checks that BLANK, which is for integer data, is gone
     lvl_15_map.save(filename)
+    # The fill value that was used is recorded, not the default of None
+    assert re.search(r": register\(missing=-?[\d.]+, order=3, algorithm='interpolation'\)$", history(lvl_15_map))
     for smap in (lvl_15_map, Map(filename)):
+        # The line is wrapped to fit a FITS card, so it is the same after saving
+        assert smap.meta["history"] == lvl_15_map.meta["history"]
         assert smap.data.shape == tuple(detector_dimensions().to_value(u.pix))
         assert_quantity_allclose(smap.reference_pixel, (detector_dimensions() - 1 * u.pix) / 2)
         # Exactly 0.6 arcsec, without round-off from a conversion through degrees
@@ -183,13 +188,19 @@ def test_register_parallel_defaults(small_aia_map, monkeypatch) -> None:
     large_map = small_aia_map._new_instance(np.broadcast_to(1, (4096, 4096)), small_aia_map.meta)
     reprojection = Mock(return_value=small_aia_map)
     monkeypatch.setattr(large_map, "reproject_to", reprojection)
-    register(large_map)
+    registered = register(large_map)
+    # The defaults that register fills in are not in the line
+    assert history(registered).endswith(": register(missing=1, order=3, algorithm='interpolation')")
     assert reprojection.call_args.kwargs["auto_extent"] is None
     assert reprojection.call_args.kwargs["block_size"] == (1024, 1024)
     assert reprojection.call_args.kwargs["parallel"] is True
     assert reprojection.call_args.kwargs["order"] == 3
     assert reprojection.call_args.kwargs["roundtrip_coords"] is False
-    register(large_map, parallel=False, block_size=(512, 512), order=1)
+    registered = register(large_map, parallel=False, block_size=(512, 512), order=1, kernel="gaussian")
+    # What the caller passed on to reproject is, and a value that is not a number or a string is only marked
+    assert history(registered).endswith(
+        ": register(missing=1, order=1, algorithm='interpolation', parallel=False, block_size=<supplied>, kernel='gaussian')"
+    )
     assert reprojection.call_args.kwargs["block_size"] == (512, 512)
     assert reprojection.call_args.kwargs["parallel"] is False
     assert reprojection.call_args.kwargs["order"] == 1
@@ -245,6 +256,12 @@ def test_correct_degradation(aia_171_test_map, source) -> None:
     # If intensity is zero, ratio will be NaN/infinite
     i_valid = aia_171_test_map.data > 0.0
     np.testing.assert_allclose(np.mean(uncorrected_over_corrected[i_valid]), d.to_value())
+    assert history(original_corrected).endswith(
+        f": correct_degradation(correction_table=<supplied>, calibration_version={calibration_version}),"
+        f" divided by {d.to_value().item()!r}"
+    )
+    # The line is written to the new map only
+    assert aia_171_test_map.meta["history"] == ""
 
 
 @pytest.mark.parametrize(
