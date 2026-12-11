@@ -84,6 +84,12 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
             stacklevel=2,
         )
     header, full_frame = _target_grid(smap)
+    # Only what the caller passed is recorded, not the defaults that are filled in below
+    passed = ""
+    for key, value in kwargs.items():
+        # A string keeps its quotes, a number is written as it prints, and anything else is only marked
+        text = repr(value) if isinstance(value, str) else value if np.isscalar(value) or value is None else "<supplied>"
+        passed += f", {key}={text}"
     kwargs.setdefault("auto_extent", None if full_frame else "edges")
     if algorithm != "exact":
         # Input and output share a frame, so coordinates always round-trip; skip reproject's check.
@@ -94,7 +100,7 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     vmin, vmax = np.nanmin(smap.data), np.nanmax(smap.data)
     missing = vmin if missing is None else missing
     # The fill value that is used: the default, the minimum of the input, cannot be read off the output
-    call = f"register(missing={missing}, order={order}, algorithm={algorithm!r})"
+    call = f"register(missing={missing}, order={order}, algorithm={algorithm!r}{passed})"
     if algorithm == "interpolation":
         kwargs["order"] = order
     nan_mask = np.isnan(smap.data)
