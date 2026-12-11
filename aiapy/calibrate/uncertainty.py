@@ -44,6 +44,7 @@ def estimate_error(
     ----------
     counts : `~astropy.units.Quantity`
         Observed counts. These should NOT be divided by the exposure time.
+        Negative counts are given no shot noise.
     channel : `~astropy.units.Quantity`
         The corresponding channel for the observed counts.
         The error table has one row for each wavelength, so an image taken through the
@@ -77,7 +78,8 @@ def estimate_error(
     # NOTE: pixel and photon are "unitless" so we multiply/divide by these
     # units such that the shot noise has the same units as counts
     pix_per_photon = 1 * u.pixel / u.photon  # use this to get units right
-    n_photon = counts / error_table["DNPERPHT"] * pix_per_photon
+    # Level 1 images have negative pixels: these detected no photons, and the square root of one is NaN
+    n_photon = np.clip(counts, 0, None) / error_table["DNPERPHT"] * pix_per_photon
     shot = np.sqrt(n_photon) * error_table["DNPERPHT"] / np.sqrt(n_sample) / pix_per_photon
     # Dark noise
     # NOTE: The dark error of 0.18 is from an analysis of long-term trends in the residual

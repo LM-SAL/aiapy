@@ -1,0 +1,1 @@
+`~aiapy.calibrate.update_pointing`, `~aiapy.calibrate.respike`, `~aiapy.psf.deconvolve`, `~aiapy.calibrate.register` and `~aiapy.calibrate.correct_degradation` now append a line to the ``HISTORY`` keyword of the map they return, with the version of ``aiapy`` and the call that was made.

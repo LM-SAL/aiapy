@@ -17,6 +17,7 @@ from astropy.visualization import time_support
 
 from aiapy.calibrate import estimate_degradation
 from aiapy.calibrate.utils import get_correction_table
+from aiapy.utils import EUV_CHANNELS
 
 # This lets you pass `astropy.time.Time` objects directly to matplotlib
 time_support(format="jyear")
@@ -48,11 +49,6 @@ time_support(format="jyear")
 correction_table = get_correction_table()
 
 ###############################################################################
-# We want to compute the degradation for each EUV channel.
-
-aia_channels = [94, 131, 171, 193, 211, 304, 335] * u.angstrom
-
-###############################################################################
 # We can use `~astropy.time.Time` to create an array of times
 # between now and the start of the mission with a cadence of one week.
 
@@ -66,9 +62,10 @@ time_range = start_time + np.arange(0, (now - start_time).to(u.day).value, 7) * 
 # This is modeled as the ratio of the effective area measured at a particular
 # calibration epoch over the uncorrected effective area with a polynomial
 # interpolation to the exact time.
+# We do this for each EUV channel, which `aiapy.utils.EUV_CHANNELS` lists.
 
 degradations = {
-    channel: estimate_degradation(channel, time_range, correction_table=correction_table) for channel in aia_channels
+    channel: estimate_degradation(channel, time_range, correction_table=correction_table) for channel in EUV_CHANNELS
 }
 
 ###############################################################################
@@ -78,7 +75,7 @@ degradations = {
 fig = plt.figure()
 ax = fig.gca()
 
-for channel in aia_channels:
+for channel in EUV_CHANNELS:
     ax.plot(time_range, degradations[channel], label=f"{channel:latex}")
 
 ax.set_xlim(time_range[[0, -1]])
