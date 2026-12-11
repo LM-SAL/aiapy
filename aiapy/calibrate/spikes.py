@@ -42,7 +42,7 @@ def respike(smap, *, spikes=None):
 
     .. note::
 
-        This function modifies the ``LVL_NUM``, ``NSPIKES``, ``COMMENTS`` and ``HISTORY``
+        This function modifies the ``LVL_NUM``, ``NSPIKES`` and ``HISTORY``
         header keywords such that the resulting FITS header will differ
         from the original file.
 
@@ -116,7 +116,6 @@ def respike(smap, *, spikes=None):
     new_data[coords.y.value.round().astype(int), coords.x.value.round().astype(int)] = values
     new_meta = copy.deepcopy(smap.meta)
     new_meta["lvl_num"] = 0.5
-    new_meta["comments"] = f"Respike applied; {values.shape[0]} hot pixels reinserted."
     new_meta["nspikes"] = 0
     call = "respike()" if spikes is None else "respike(spikes=<supplied>)"
     _add_history(new_meta, f"{call}, {values.shape[0]} pixels reinserted")
