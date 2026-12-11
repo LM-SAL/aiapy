@@ -61,6 +61,13 @@ class Channel(AbstractChannel):
         If true, include correction to EVE calibration in effective area.
     include_crosstalk : `bool`, optional
         If true, include the effect of crosstalk between channels that share a telescope
+    focal_plane_filter : `str`, optional
+        The focal-plane filter the image was taken through: ``"thin"`` (the default)
+        or ``"thick"``, as in the ``WAVE_STR`` keyword (for example ``94_THICK``).
+        Only the EUV channels have a thick filter.
+        The degradation and the EVE correction are those of the thin filter, as in SolarSoft.
+        For 131 Å the thick filter passes 0.106 of what the thin one does here, but 0.083 in the
+        ``aia.response`` series at the JSOC, which the ``EFF_AREA`` of level 1 headers follows.
     correction_table : `~astropy.table.Table` or `str`, optional
         Table of correction parameters or path to correction table file.
         If not specified, the latest version is fetched from SSW.
@@ -92,10 +99,18 @@ class Channel(AbstractChannel):
         instrument_file=None,
         include_eve_correction=False,
         include_crosstalk=True,
+        focal_plane_filter="thin",
         correction_table=None,
         calibration_version=None,
     ) -> None:
         self._channel = channel
+        if focal_plane_filter not in ("thin", "thick"):
+            msg = f'focal_plane_filter must be "thin" or "thick", not {focal_plane_filter!r}'
+            raise ValueError(msg)
+        if focal_plane_filter == "thick" and self.is_fuv:
+            msg = f"The {self.name} Å channel has no thick focal-plane filter"
+            raise ValueError(msg)
+        self._focal_plane_filter = focal_plane_filter
         self._instrument_data = self._get_instrument_data(instrument_file)
         self.include_eve_correction = include_eve_correction
         self.include_crosstalk = include_crosstalk
@@ -135,7 +150,15 @@ class Channel(AbstractChannel):
         """
         Instrument data for this channel.
         """
-        return MetaDict(self._instrument_data[f"A{self.name}_FULL"])
+        thick = "_THICK" if self.focal_plane_filter == "thick" else ""
+        return MetaDict(self._instrument_data[f"A{self.name}{thick}_FULL"])
+
+    @property
+    def focal_plane_filter(self) -> str:
+        """
+        The focal-plane filter of the channel, ``"thin"`` or ``"thick"``.
+        """
+        return self._focal_plane_filter
 
     @property
     @u.quantity_input
@@ -338,7 +361,9 @@ class Channel(AbstractChannel):
         # crosstalk-free) effective area since this correction is part of the
         # degradation. This matches aia_bp_corrections.pro, which uses the
         # effective area as stored in the instrument file.
-        effective_area_interp = np.interp(table["EFF_WVLN"][-1], self.wavelength, self._pristine_effective_area)
+        # The correction table is for the thin filter, so the ratio is taken with the thin effective area
+        thin = type(self)(self.channel, instrument_file=self._instrument_data)
+        effective_area_interp = np.interp(table["EFF_WVLN"][-1], thin.wavelength, thin._pristine_effective_area)
         return table["EFF_AREA"][0] / effective_area_interp
 
     @u.quantity_input

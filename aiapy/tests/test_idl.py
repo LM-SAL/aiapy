@@ -94,12 +94,22 @@ def test_error_consistent(idl_environment, channel, n_sample, include_eve, inclu
             f",/evenorm,timedepend_date='{OBSTIMES[1].tai.isot}',version=10,respversion='20201119_190000'",
             "V10_20201119_190000",
         ),
+        # The thick focal-plane filters, which SSW returns with /all
+        ({"focal_plane_filter": "thick"}, ",/all,evenorm=0", "V8_20171210_050627"),
+        (
+            {"focal_plane_filter": "thick", "obstime": OBSTIMES[1], "include_eve_correction": True},
+            f",/all,/evenorm,timedepend_date='{OBSTIMES[1].tai.isot}',version=10,respversion='20201119_190000'",
+            "V10_20201119_190000",
+        ),
     ],
 )
 def test_wavelength_response_consistent(idl_environment, channel, kwargs, keywords, table) -> None:
     if channel == 4500 * u.angstrom and ("obstime" in kwargs or "include_eve_correction" in kwargs):
         pytest.skip("The correction tables of SSW have no 4500 Å calibration")
     fuv = channel in FUV_CHANNELS
+    thick = "_THICK" if "focal_plane_filter" in kwargs else ""
+    if fuv and thick:
+        pytest.skip("The FUV channels have no thick focal-plane filter")
     kwargs = dict(kwargs)
     obstime = kwargs.pop("obstime", None)
     c = Channel(
@@ -115,7 +125,7 @@ def test_wavelength_response_consistent(idl_environment, channel, kwargs, keywor
         save_vars=["r"],
         verbose=False,
     )
-    r_ssw = ssw["r"][f"A{channel.to_value('angstrom'):.0f}"][0]["ea"][0] * u.cm**2 * u.DN / u.ph
+    r_ssw = ssw["r"][f"A{channel.to_value('angstrom'):.0f}{thick}"][0]["ea"][0] * u.cm**2 * u.DN / u.ph
     assert_quantity_allclose(r, r_ssw, rtol=1e-4, atol=0.0 * u.cm**2 * u.DN / u.ph)
 
 
