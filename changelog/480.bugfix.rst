@@ -1,0 +1,1 @@
+Fixed a ``KeyError`` that could occur when two threads called `aiapy.response.get_source_spectra` for the same source for the first time.
