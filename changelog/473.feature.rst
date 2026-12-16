@@ -1,1 +1,1 @@
-Added `aiapy.response.wavelength_response`, which returns the wavelengths and the wavelength response of a channel in one call, without building an `aiapy.response.Channel` first.
+Added `aiapy.response.get_wavelength_response` to return an AIA channel's wavelength grid and response in one call.

@@ -23,7 +23,7 @@ from aiapy.data._manager import manager
 from aiapy.utils import FUV_CHANNELS, telescope_number
 from aiapy.utils.decorators import validate_channel
 
-__all__ = ["Channel", "wavelength_response"]
+__all__ = ["Channel", "get_wavelength_response"]
 
 AIA_INSTRUMENT_FILE = "sdo/aia/response/aia_V{}_{}_fullinst.genx"
 # Most recent version number for instrument response data, there is 9 but its the same as V8.
@@ -532,35 +532,38 @@ class Channel(AbstractChannel):
         return effective_area * self.degradation(obstime=obstime)[..., np.newaxis]
 
 
-def wavelength_response(channel, obstime=None, **kwargs):
+def get_wavelength_response(channel, obstime=None, **kwargs):
     """
-    Wavelength response of a channel, and the wavelengths it is given at.
+    Return the wavelength grid and response of an AIA channel.
 
-    This builds an `aiapy.response.Channel` and calls its
-    ``wavelength_response`` method, for when the channel itself is not needed.
+    For repeated calls with the same settings, reuse an `aiapy.response.Channel`
+    to avoid rereading the instrument file.
 
     Parameters
     ----------
     channel : `~astropy.units.Quantity`
-        Wavelength of AIA channel.
+        Nominal wavelength of the AIA channel.
     obstime : `~astropy.time.Time`, optional
-        The time, or times, of the observation. If `None` (the default), no
-        time-dependent degradation is applied.
-        An array of times adds a leading time axis to the response.
+        Observation time or array of times. If omitted, no time-dependent
+        degradation is applied.
     **kwargs
         Passed to `aiapy.response.Channel`, for example ``include_crosstalk=False``.
 
     Returns
     -------
     wavelength : `~astropy.units.Quantity`
+        One-dimensional wavelength grid in Å.
     response : `~astropy.units.Quantity`
+        Response in ``cm2 DN sr / (ph pix)``. The last axis corresponds to
+        ``wavelength``. Any leading axes match the shape of ``obstime``.
 
     Examples
     --------
     >>> import astropy.units as u
-    >>> from aiapy.response import wavelength_response
-    >>> channel = 171 * u.angstrom
-    >>> wavelength, response = wavelength_response(channel)  # doctest: +REMOTE_DATA
+    >>> from aiapy.response import get_wavelength_response
+    >>> wavelength, response = get_wavelength_response(
+    ...     171 * u.angstrom
+    ... )  # doctest: +REMOTE_DATA
     >>> response.unit  # doctest: +REMOTE_DATA
     Unit("cm2 DN sr / (ph pix)")
     """
