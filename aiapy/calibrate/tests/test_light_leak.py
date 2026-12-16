@@ -7,9 +7,11 @@ from astropy.coordinates import SkyCoord
 from astropy.table import QTable
 from astropy.tests.helper import assert_quantity_allclose
 
+from sunpy.map import Map
+
 from aiapy.calibrate import correct_light_leak, estimate_light_leak
 from aiapy.calibrate.utils import get_light_leak_table
-from aiapy.tests.helpers import make_aia_map
+from aiapy.tests.helpers import history, make_aia_map
 
 OBSTIME = "2026-12-03T18:00:00"
 FLAT_THIN = "aia.flatfield[:#784]"
@@ -85,9 +87,40 @@ def test_estimate_light_leak_uniform_disk(light_leak_table) -> None:
 
 
 def test_correct_light_leak(light_leak_table) -> None:
-    smap = leak_map()
+    smap = leak_map(history="Previous step")
     result = correct_light_leak(smap, light_leak_table=light_leak_table)
     assert_quantity_allclose(result.quantity[5, 5:], smap.quantity[5, 5:] - LEAK_THIN, rtol=1e-6)
+    assert history(result).startswith("Previous step\n")
+    assert history(result).endswith(": correct_light_leak(light_leak_table=<supplied>)")
+    assert smap.meta["history"] == "Previous step"
+
+
+def test_correct_light_leak_default_table(light_leak_table, monkeypatch) -> None:
+    monkeypatch.setattr("aiapy.calibrate.light_leak.get_light_leak_table", lambda: light_leak_table)
+    assert history(correct_light_leak(leak_map())).endswith(": correct_light_leak()")
+
+
+@pytest.mark.parametrize("func", [estimate_light_leak, correct_light_leak])
+def test_light_leak_mask(func, light_leak_table) -> None:
+    smap = leak_map()
+    smap.mask = np.eye(11, dtype=bool)
+    result = func(smap, light_leak_table=light_leak_table)
+    np.testing.assert_array_equal(result.mask, smap.mask)
+
+
+@pytest.mark.parametrize("func", [estimate_light_leak, correct_light_leak])
+def test_light_leak_save(func, light_leak_table, tmp_path) -> None:
+    # Level 1 headers retain the integer blank value even when the map is read as floats.
+    smap = leak_map(level=1, unit=u.DN, bitpix=16, blank=-32768)
+    result = func(smap, light_leak_table=light_leak_table)
+    path = tmp_path / "light_leak.fits"
+    result.save(path)
+    saved = Map(path)
+    assert "blank" not in saved.meta
+    assert result.meta["bitpix"] == saved.meta["bitpix"] == -64
+    assert_quantity_allclose(saved.quantity, result.quantity)
+    assert smap.meta["blank"] == -32768
+    assert smap.meta["bitpix"] == 16
 
 
 @pytest.mark.parametrize(

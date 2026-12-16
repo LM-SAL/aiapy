@@ -9,6 +9,7 @@ import astropy.units as u
 from astropy.coordinates import SkyCoord
 
 from aiapy.calibrate.utils import get_light_leak_table
+from aiapy.utils.utils import _add_history
 
 __all__ = ["correct_light_leak", "estimate_light_leak"]
 
@@ -110,7 +111,7 @@ def estimate_light_leak(smap, *, light_leak_table=None):
     disk = np.where(r < 1, 1 - limb * (1 - np.sqrt(np.clip(1 - r**2, 0, None))), 0)
     rate = amplitude * ((1 - eta) * disk + eta * _wing(r, limb, row["PSF_SIG"].to_value(u.R_sun)))
     image = rate * smap.exposure_time if smap.unit.is_equivalent(u.DN) else rate
-    return smap._new_instance(image.to_value(smap.unit), smap.meta, plot_settings=smap.plot_settings)
+    return _light_leak_map(smap, image.to_value(smap.unit))
 
 
 def correct_light_leak(smap, *, light_leak_table=None):
@@ -119,6 +120,7 @@ def correct_light_leak(smap, *, light_leak_table=None):
 
     Apply it before rebinning the map and before
     `aiapy.calibrate.correct_degradation`, as `estimate_light_leak` explains.
+    The correction is recorded in the returned map's ``HISTORY`` keyword.
 
     Parameters
     ----------
@@ -137,7 +139,20 @@ def correct_light_leak(smap, *, light_leak_table=None):
     --------
     estimate_light_leak
     """
-    return smap - estimate_light_leak(smap, light_leak_table=light_leak_table).quantity
+    leak = estimate_light_leak(smap, light_leak_table=light_leak_table)
+    # SunPy map arithmetic drops the mask. The leak already has the input map's units.
+    corrected = _light_leak_map(smap, smap.data - leak.data)
+    supplied = "" if light_leak_table is None else "light_leak_table=<supplied>"
+    _add_history(corrected.meta, f"correct_light_leak({supplied})")
+    return corrected
+
+
+def _light_leak_map(smap, data):
+    meta = smap.meta.copy()
+    # BLANK is only valid for integer FITS images. Both outputs are floating point.
+    meta.pop("blank", None)
+    meta["bitpix"] = -8 * data.dtype.itemsize
+    return smap._new_instance(data, meta, plot_settings=smap.plot_settings, mask=smap.mask)
 
 
 def _wing(r, limb_darkening, sigma):
