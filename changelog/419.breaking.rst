@@ -1,0 +1,2 @@
+`aiapy.response.Channel.wavelength_response` now includes the pixel solid angle, so divide by ``channel.pixel_solid_angle`` to recover ``cm2 DN / ph``.
+See the :ref:`migration guide <channel-migration>` for the new `aiapy.response.Channel` options, property names and EVE correction without an observation time.
