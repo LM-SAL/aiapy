@@ -1,0 +1,1 @@
+Added `aiapy.response.get_wavelength_response` to return an AIA channel's wavelength grid and response in one call.

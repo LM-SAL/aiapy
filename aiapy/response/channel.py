@@ -23,7 +23,7 @@ from aiapy.data._manager import manager
 from aiapy.utils import FUV_CHANNELS, telescope_number
 from aiapy.utils.decorators import validate_channel
 
-__all__ = ["Channel"]
+__all__ = ["Channel", "get_wavelength_response"]
 
 AIA_INSTRUMENT_FILE = "sdo/aia/response/aia_V{}_{}_fullinst.genx"
 # Most recent version number for instrument response data, there is 9 but its the same as V8.
@@ -530,3 +530,42 @@ class Channel(AbstractChannel):
             effective_area = effective_area + self._crosstalk
         # Postflight calibration measures the whole channel, including crosstalk.
         return effective_area * self.degradation(obstime=obstime)[..., np.newaxis]
+
+
+def get_wavelength_response(channel, obstime=None, **kwargs):
+    """
+    Return the wavelength grid and response of an AIA channel.
+
+    For repeated calls with the same settings, reuse an `aiapy.response.Channel`
+    to avoid rereading the instrument file.
+
+    Parameters
+    ----------
+    channel : `~astropy.units.Quantity`
+        Nominal wavelength of the AIA channel.
+    obstime : `~astropy.time.Time`, optional
+        Observation time or array of times. If omitted, no time-dependent
+        degradation is applied.
+    **kwargs
+        Passed to `aiapy.response.Channel`, for example ``include_crosstalk=False``.
+
+    Returns
+    -------
+    wavelength : `~astropy.units.Quantity`
+        One-dimensional wavelength grid in Å.
+    response : `~astropy.units.Quantity`
+        Response in ``cm2 DN sr / (ph pix)``. The last axis corresponds to
+        ``wavelength``. Any leading axes match the shape of ``obstime``.
+
+    Examples
+    --------
+    >>> import astropy.units as u
+    >>> from aiapy.response import get_wavelength_response
+    >>> wavelength, response = get_wavelength_response(
+    ...     171 * u.angstrom
+    ... )  # doctest: +REMOTE_DATA
+    >>> response.unit  # doctest: +REMOTE_DATA
+    Unit("cm2 DN sr / (ph pix)")
+    """
+    channel = Channel(channel, **kwargs)
+    return channel.wavelength, channel.wavelength_response(obstime=obstime)

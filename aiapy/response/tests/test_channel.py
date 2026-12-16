@@ -8,7 +8,7 @@ from astropy.tests.helper import assert_quantity_allclose
 
 from aiapy.calibrate import estimate_degradation
 from aiapy.calibrate.utils import get_correction_table
-from aiapy.response import Channel
+from aiapy.response import Channel, get_wavelength_response
 from aiapy.tests.data import get_test_filepath
 
 
@@ -336,3 +336,26 @@ def test_fuv_channel(channel_wavelength, channel_properties, required_keys) -> N
         assert isinstance(getattr(channel, p), u.Quantity)
     # The preflight contamination is missing for the FUV channels and falls back to 1
     assert_quantity_allclose(channel._preflight_contamination, np.ones(channel.wavelength.shape))
+
+
+@pytest.mark.remote_data
+@pytest.mark.parametrize(
+    ("focal_plane_filter", "obstime"),
+    [("thin", "2020-01-01"), ("thick", [["2012-01-01"], ["2020-01-01"]])],
+)
+def test_get_wavelength_response(focal_plane_filter, obstime) -> None:
+    obstime = astropy.time.Time(obstime)
+    options = {
+        "focal_plane_filter": focal_plane_filter,
+        "include_eve_correction": True,
+        "correction_table": get_test_filepath("aia_V8_20171210_050627_response_table.txt"),
+        "calibration_version": 8,
+    }
+    wavelength, response = get_wavelength_response(94 * u.angstrom, obstime, include_crosstalk=False, **options)
+    channel = Channel(94 * u.angstrom, include_crosstalk=False, **options)
+    assert response.shape == obstime.shape + wavelength.shape
+    assert_quantity_allclose(wavelength, channel.wavelength)
+    assert_quantity_allclose(response, channel.wavelength_response(obstime=obstime))
+    channel.include_crosstalk = True
+    _, with_crosstalk = get_wavelength_response(94 * u.angstrom, obstime, **options)
+    assert_quantity_allclose(with_crosstalk, channel.wavelength_response(obstime=obstime))
