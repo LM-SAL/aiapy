@@ -138,12 +138,33 @@ def test_eve_correction_without_obstime(channel) -> None:
     assert_quantity_allclose(channel.effective_area(obstime), area_obstime * eve)
 
 
-@pytest.mark.remote_data
-def test_eff_wvln_constant(jsoc_correction_table) -> None:
-    # eve_correction() without an obstime uses the first epoch, which relies on this
-    for table in [jsoc_correction_table, get_correction_table()]:
-        for group in table.group_by(["WAVE_STR", "VER_NUM"]).groups:
-            assert np.all(group["EFF_WVLN"] == group["EFF_WVLN"][0])
+def test_eve_correction_across_epochs() -> None:
+    table = get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
+    table = table[table["WAVE_STR"] == "94_THIN"][:2]
+    table["EFF_WVLN"] = [93, 95] * u.angstrom
+    data = {
+        "wave": [93, 95],
+        "geoarea": 2,
+        "primary": [0.5, 1],
+        "secondary": 1,
+        "fp_filter": 1,
+        "ent_filter": 1,
+        "ccd": 1,
+    }
+    channel = Channel(
+        94 * u.angstrom, instrument_file={"A94_FULL": data}, correction_table=table, calibration_version=8
+    )
+    # The first epoch sets the normalization, but each epoch selects its own wavelength.
+    expected = table["EFF_AREA"][0] / ([1, 2] * u.cm**2)
+    times = table["T_START"]
+    assert_quantity_allclose(channel.eve_correction(), expected[0])
+    assert_quantity_allclose(channel.eve_correction(times), expected)
+    indices = [[1, 0], [0, 1]]
+    times = times[indices]
+    assert_quantity_allclose(channel.eve_correction(times), expected[indices])
+    degradation = channel.degradation(times)
+    channel.include_eve_correction = True
+    assert_quantity_allclose(channel.degradation(times), degradation * expected[indices])
 
 
 @pytest.mark.parametrize(

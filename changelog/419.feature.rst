@@ -1,1 +1,1 @@
-``degradation``, ``effective_area`` and ``wavelength_response`` of `aiapy.response.Channel` accept an array of times, which adds a leading time axis to the result.
+`aiapy.response.Channel` now accepts arrays of observation times in ``eve_correction``, ``degradation``, ``effective_area`` and ``wavelength_response``, preserving their shape ahead of any wavelength axis.

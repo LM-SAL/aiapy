@@ -189,7 +189,6 @@ class Channel(AbstractChannel):
         return u.Quantity(self._data["secondary"])
 
     @property
-    @u.quantity_input
     def mirror_reflectance(self):
         """
         Combined reflectance of the primary and secondary mirrors.
@@ -211,7 +210,6 @@ class Channel(AbstractChannel):
         return u.Quantity(self._data["ent_filter"])
 
     @property
-    @u.quantity_input
     def filter_transmittance(self):
         """
         Combined transmittance of the focal plane and entrance filters.
@@ -233,7 +231,6 @@ class Channel(AbstractChannel):
         return u.Quantity(self._data["ccd"])
 
     @property
-    @u.quantity_input
     def _preflight_contamination(self):
         # NOTE: Preflight contamination calibration data missing for FUV channels
         return u.Quantity(self._data.get("contam", np.ones(self.wavelength.shape)))
@@ -313,8 +310,8 @@ class Channel(AbstractChannel):
         where :math:`A_{eff}(\lambda_n,t_0)` is the effective area at the
         nominal wavelength of the channel (:math:`\lambda_n`) at the first
         calibration epoch and :math:`A_{eff}(\lambda_E,t_e)` is the effective
-        area at the ```obstime``` calibration epoch interpolated to the effective
-        wavelength (:math:`\lambda_E`).
+        area before degradation and crosstalk, interpolated to the effective
+        wavelength (:math:`\lambda_E`) for the epoch containing ``obstime``.
 
         .. note::
 
@@ -325,26 +322,33 @@ class Channel(AbstractChannel):
         Parameters
         ----------
         obstime : `~astropy.time.Time`, optional
-            The time of the observation.
+            The observation time or array of times.
             Defaults to the first calibration epoch.
 
         Returns
         -------
         `~astropy.units.Quantity`
+            The correction factor with the shape of ``obstime``.
 
         See Also
         --------
         aiapy.calibrate.utils.get_correction_table
         """
-        table = _select_epoch_from_correction_table(
-            self.channel, obstime, self._correction_table, calibration_version=self._calibration_version
-        )
-        # NOTE: Explicitly interpolating to the pristine (time-independent,
-        # crosstalk-free) effective area since this correction is part of the
-        # degradation. This matches aia_bp_corrections.pro, which uses the
-        # effective area as stored in the instrument file.
-        effective_area_interp = np.interp(table["EFF_WVLN"][-1], self.wavelength, self._pristine_effective_area)
-        return table["EFF_AREA"][0] / effective_area_interp
+        if obstime is None:
+            times, shape = (None,), ()
+        else:
+            obstime = parse_time(obstime)
+            times, shape = obstime.ravel(), obstime.shape
+        # SolarSoft uses the same pristine area curve at each epoch's effective wavelength.
+        wavelength = self.wavelength
+        area = self._pristine_effective_area
+        factors = []
+        for t in times:
+            table = _select_epoch_from_correction_table(
+                self.channel, t, self._correction_table, calibration_version=self._calibration_version
+            )
+            factors.append(table["EFF_AREA"][0] / np.interp(table["EFF_WVLN"][-1], wavelength, area))
+        return u.Quantity(factors).reshape(shape)
 
     @u.quantity_input
     def degradation(self, obstime=None) -> u.dimensionless_unscaled:
@@ -389,9 +393,7 @@ class Channel(AbstractChannel):
             calibration_version=self._calibration_version,
         ).reshape(obstime.shape)
         if self.include_eve_correction:
-            # One epoch lookup for each time, as in estimate_degradation
-            eve = u.Quantity([self.eve_correction(t) for t in obstime.ravel()])
-            degradation = degradation * eve.reshape(obstime.shape)
+            degradation = degradation * self.eve_correction(obstime)
         return degradation
 
     @property
