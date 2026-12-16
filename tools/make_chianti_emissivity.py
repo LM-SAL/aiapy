@@ -69,8 +69,6 @@ def _level(ion: Any, label: str) -> int:
 
 def _lines(ion: Any, density: Any) -> tuple[np.ndarray, int]:
     # The lines of an ion on the grid, photons per steradian, shape (logte, wavelength), and their number.
-    g = ion.contribution_function(density, couple_density_to_temperature=True)[:, 0]
-    g = g.to_value(u.erg * u.cm**3 / u.s)
     transitions = ion.transitions
     bound = transitions.is_bound_bound
     wavelength = transitions.wavelength[bound].to_value(u.AA)
@@ -86,15 +84,23 @@ def _lines(ion: Any, density: Any) -> tuple[np.ndarray, int]:
             factor[where] = f
     where = (wavelength >= WAVELENGTH[0]) & (wavelength < WAVELENGTH[-1])
     wavelength = wavelength[where]
+
+    # Na IX excitation rates overflow at low temperatures where the ion fraction is exactly zero.
+    active = ion.ionization_fraction != 0
+    result = np.zeros((LOGTE.size, WAVELENGTH.size))
+    if not active.any():
+        return result, int(where.sum())
+    emitting = ion._new_instance(
+        temperature=ion.temperature[active], proton_electron_ratio=ion.proton_electron_ratio[active]
+    )
+    g = emitting.contribution_function(density[active], couple_density_to_temperature=True)[:, 0]
+    g = g.to_value(u.erg * u.cm**3 / u.s)
     photons = g[:, where] * factor[where] * wavelength / HC / (4 * np.pi) / STEP
     # Linear weights preserve the response at the line's wavelength under linear interpolation.
     i = np.floor((wavelength - WAVELENGTH[0]) / STEP).astype(int)
     f = np.clip((wavelength - WAVELENGTH[i]) / STEP, 0, 1)
-    result = np.empty((LOGTE.size, WAVELENGTH.size))
-    for t in range(LOGTE.size):
-        result[t] = np.bincount(i, photons[t] * (1 - f), WAVELENGTH.size) + np.bincount(
-            i + 1, photons[t] * f, WAVELENGTH.size
-        )
+    for t, row in zip(np.flatnonzero(active), photons, strict=True):
+        result[t] = np.bincount(i, row * (1 - f), WAVELENGTH.size) + np.bincount(i + 1, row * f, WAVELENGTH.size)
     return result, int(where.sum())
 
 

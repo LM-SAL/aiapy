@@ -37,8 +37,8 @@ For a small test, give the partial result a separate name.
 python tools/make_chianti_emissivity.py build/ions --ions "He 2,Fe 9" --output build/sample.fits
 ```
 
-Run `python -m pytest tools/tests` to check the command-line safeguards
-without computing spectra.
+Run `python -m pytest tools/tests` to check the command-line safeguards.
+With a local Fiasco database the tests also generate a spectrum for Na IX.
 
 The CHIANTI model uses Feldman (1992) extended coronal abundances, standard
 ionization equilibrium and constant pressure of 10¹⁵ K cm⁻³. It distributes
