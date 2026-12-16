@@ -4,6 +4,7 @@ Temperature response functions for the AIA EUV channels.
 
 import warnings
 from copy import copy
+from threading import Lock
 
 import numpy as np
 from sunkit_instruments.response import SourceSpectra
@@ -18,21 +19,30 @@ from aiapy.utils import AIApyUserWarning
 __all__ = ["get_source_spectra", "get_temperature_response"]
 
 _EMISSIVITY_URL = "https://raw.githubusercontent.com/LM-SAL/backup-files/refs/heads/aia/static/aiapy/"
-_EMISSIVITY_FILES = {"solarsoft": "emissivity_v9", "chianti11": "emissivity_chianti11"}
+_EMISSIVITY_LOCK = Lock()
 
 
 @manager.require(
     "emissivity_v9",
     [_EMISSIVITY_URL + "aia_V9_emissivity.fits"],
     "b926fe19f7daabd596f5b42d8997114223ebf7a5f434ba09d086a9f8cf2bd24b",
-    defer_download=True,
 )
+def _get_solarsoft_file():
+    return manager.get("emissivity_v9")
+
+
 @manager.require(
     "emissivity_chianti11",
     [_EMISSIVITY_URL + "aia_chianti11_emissivity.fits"],
     "90dbd44f455a8a6e9c2f0aca2f32474ad5dd8ea8167851aad6f751ed546c252f",
-    defer_download=True,
 )
+def _get_chianti11_file():
+    return manager.get("emissivity_chianti11")
+
+
+_EMISSIVITY_FILES = {"solarsoft": _get_solarsoft_file, "chianti11": _get_chianti11_file}
+
+
 def get_source_spectra(source="solarsoft"):
     """
     Load precomputed line and continuum emissivities for AIA temperature responses.
@@ -63,7 +73,11 @@ def get_source_spectra(source="solarsoft"):
     if source not in _EMISSIVITY_FILES:
         msg = f"source must be one of {', '.join(map(repr, _EMISSIVITY_FILES))}, not {source!r}"
         raise ValueError(msg)
-    with fits.open(manager.get(_EMISSIVITY_FILES[source])) as hdul:
+    get_file = _EMISSIVITY_FILES[source]
+    # SunPy shares the active namespace between require and get across threads.
+    with _EMISSIVITY_LOCK:
+        path = get_file()
+    with fits.open(path) as hdul:
         header = hdul[0].header
         # astype gives native byte order, which xarray needs
         temperature = 10 ** hdul["TEMPERATURE"].data["logte"].astype(float) * u.K
