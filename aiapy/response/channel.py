@@ -245,14 +245,19 @@ class Channel(AbstractChannel):
 
     @property
     @u.quantity_input
-    def energy_per_photon(self) -> u.eV / u.photon:
-        # A detected photon frees at least one electron, as in SSW
-        return np.maximum(super().energy_per_photon, self.energy_per_electron * u.electron / u.photon)
+    def camera_gain(self) -> u.DN / u.electron:
+        return 1 / self._data["elecperdn"] * u.DN / u.electron
 
     @property
     @u.quantity_input
-    def camera_gain(self) -> u.DN / u.electron:
-        return 1 / self._data["elecperdn"] * u.DN / u.electron
+    def gain(self) -> u.DN / u.photon:
+        """
+        CCD camera gain in DN per detected photon.
+
+        Each detected photon frees at least one electron, as in SolarSoft.
+        """
+        electrons = np.maximum(self.energy_per_photon / self.energy_per_electron, 1 * u.electron / u.photon)
+        return electrons * self.camera_gain
 
     @property
     @u.quantity_input
@@ -427,6 +432,20 @@ class Channel(AbstractChannel):
             * cross.effective_quantum_efficiency
             * cross._preflight_contamination
         )
+
+    @u.quantity_input
+    def wavelength_response(self, obstime=None) -> u.cm**2 * u.DN * u.sr / (u.photon * u.pixel):
+        """
+        Wavelength response including the pixel solid angle.
+
+        Divide by ``channel.pixel_solid_angle`` for the units used in aiapy 0.12.
+
+        Parameters
+        ----------
+        obstime : `~astropy.time.Time`, optional
+            Observation time or array of times, as in `effective_area`.
+        """
+        return self.effective_area(obstime=obstime) * self.gain * self.pixel_solid_angle
 
     @u.quantity_input
     def effective_area(self, obstime=None) -> u.cm**2:

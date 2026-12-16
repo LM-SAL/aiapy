@@ -69,6 +69,15 @@ def test_channel_properties(channel, channel_properties) -> None:
         assert isinstance(getattr(channel, p), u.Quantity)
 
 
+def test_gain() -> None:
+    data = {"wave": [1600, 4500], "elecperev": 1 / 3.65, "elecperdn": 18}
+    channel = Channel(4500 * u.angstrom, instrument_file={"A4500_FULL": data})
+    energy = channel.wavelength.to(u.eV, equivalencies=u.spectral()) / u.photon
+    assert_quantity_allclose(channel.energy_per_photon, energy)
+    assert_quantity_allclose(channel.gain[0], energy[0] / channel.energy_per_electron * channel.camera_gain)
+    assert_quantity_allclose(channel.gain[1], 1 * u.electron / u.photon * channel.camera_gain)
+
+
 def test_nominal_effective_area(channel) -> None:
     # The effective area without crosstalk matches the one stored in the instrument file
     channel.include_crosstalk = False
