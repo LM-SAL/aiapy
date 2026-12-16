@@ -3,6 +3,7 @@ Class for accessing response function data from each channel.
 """
 
 from pathlib import Path
+from functools import cached_property
 from urllib.parse import urljoin
 from collections.abc import Mapping
 
@@ -39,6 +40,19 @@ URL_HASH = {
         ),
     },
 }
+
+
+class _CorrectionTable:
+    def __init__(self, source) -> None:
+        self.source = source
+
+    @cached_property
+    def table(self):
+        if self.source is None:
+            return get_correction_table()
+        if isinstance(self.source, str | Path):
+            return get_correction_table(source=self.source)
+        return self.source
 
 
 class Channel(AbstractChannel):
@@ -268,33 +282,21 @@ class Channel(AbstractChannel):
         """
         The correction table as given, which is a table, a path or `None`.
         """
-        return self._correction_table_input
+        return self._table_source.source
 
     @correction_table.setter
     def correction_table(self, value):
-        self._correction_table_input = value
-        self._resolved_correction_table = None
+        # An in-flight read can only populate the cache for its original source.
+        self._table_source = _CorrectionTable(value)
 
     @property
     def _correction_table(self):
-        """
-        The correction table resolved to a table: read/fetched when the
-        ``correction_table`` attribute is a path or `None` and cached until
-        ``correction_table`` is set again.
-        """
-        if self._resolved_correction_table is None:
-            source = self.correction_table
-            if source is None:
-                self._resolved_correction_table = get_correction_table()
-            elif isinstance(source, str | Path):
-                self._resolved_correction_table = get_correction_table(source=source)
-            else:
-                self._resolved_correction_table = source
-        return self._resolved_correction_table
+        return self._table_source.table
 
     @property
     def _calibration_version(self):
-        return LATEST_CORRECTION_VERSION if self.calibration_version is None else self.calibration_version
+        version = self.calibration_version
+        return LATEST_CORRECTION_VERSION if version is None else version
 
     @u.quantity_input
     def eve_correction(self, obstime=None) -> u.dimensionless_unscaled:
@@ -334,10 +336,14 @@ class Channel(AbstractChannel):
         --------
         aiapy.calibrate.utils.get_correction_table
         """
+        if obstime is not None:
+            obstime = parse_time(obstime)
+        return self._eve_correction(obstime, self._calibration_version, self._correction_table)
+
+    def _eve_correction(self, obstime, calibration_version, correction_table):
         if obstime is None:
             times, shape = (None,), ()
         else:
-            obstime = parse_time(obstime)
             times, shape = obstime.ravel(), obstime.shape
         # SolarSoft uses the same pristine area curve at each epoch's effective wavelength.
         wavelength = self.wavelength
@@ -345,7 +351,7 @@ class Channel(AbstractChannel):
         factors = []
         for t in times:
             table = _select_epoch_from_correction_table(
-                self.channel, t, self._correction_table, calibration_version=self._calibration_version
+                self.channel, t, correction_table, calibration_version=calibration_version
             )
             factors.append(table["EFF_AREA"][0] / np.interp(table["EFF_WVLN"][-1], wavelength, area))
         return u.Quantity(factors).reshape(shape)
@@ -386,14 +392,15 @@ class Channel(AbstractChannel):
         if obstime is None:
             return self.eve_correction() if self.include_eve_correction else u.Quantity(1.0)
         obstime = parse_time(obstime)
+        # Both factors must use the same calibration, even if the channel is reconfigured.
+        include_eve = self.include_eve_correction
+        version = self._calibration_version
+        table = self._correction_table
         degradation = aiapy.calibrate.estimate_degradation(
-            self.channel,
-            obstime,
-            correction_table=self._correction_table,
-            calibration_version=self._calibration_version,
+            self.channel, obstime, correction_table=table, calibration_version=version
         ).reshape(obstime.shape)
-        if self.include_eve_correction:
-            degradation = degradation * self.eve_correction(obstime)
+        if include_eve:
+            degradation = degradation * self._eve_correction(obstime, version, table)
         return degradation
 
     @property
@@ -495,7 +502,5 @@ class Channel(AbstractChannel):
         effective_area = self._pristine_effective_area
         if self.include_crosstalk:
             effective_area = effective_area + self._crosstalk
-        # NOTE: The nominal channel's time-dependent degradation is applied to
-        # the total (nominal + crosstalk) effective area since the postflight
-        # cross-calibration is done on the whole channel including crosstalk.
+        # Postflight calibration measures the whole channel, including crosstalk.
         return effective_area * self.degradation(obstime=obstime)[..., np.newaxis]

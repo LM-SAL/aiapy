@@ -3,8 +3,10 @@ import pytest
 
 import astropy.time
 import astropy.units as u
+from astropy.table import vstack
 from astropy.tests.helper import assert_quantity_allclose
 
+from aiapy.calibrate import estimate_degradation
 from aiapy.calibrate.utils import get_correction_table
 from aiapy.response import Channel
 from aiapy.tests.data import get_test_filepath
@@ -138,7 +140,8 @@ def test_eve_correction_without_obstime(channel) -> None:
     assert_quantity_allclose(channel.effective_area(obstime), area_obstime * eve)
 
 
-def test_eve_correction_across_epochs() -> None:
+@pytest.fixture
+def two_epoch_channel():
     table = get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
     table = table[table["WAVE_STR"] == "94_THIN"][:2]
     table["EFF_WVLN"] = [93, 95] * u.angstrom
@@ -151,9 +154,50 @@ def test_eve_correction_across_epochs() -> None:
         "ent_filter": 1,
         "ccd": 1,
     }
-    channel = Channel(
-        94 * u.angstrom, instrument_file={"A94_FULL": data}, correction_table=table, calibration_version=8
-    )
+    return Channel(94 * u.angstrom, instrument_file={"A94_FULL": data}, correction_table=table, calibration_version=8)
+
+
+def test_correction_table_replaced_during_load(two_epoch_channel, monkeypatch) -> None:
+    channel = two_epoch_channel
+    original = channel.correction_table
+    replacement = original.copy()
+    replacement["EFF_AREA"] *= 2
+
+    def load_table():
+        channel.correction_table = replacement
+        return original
+
+    expected = channel.eve_correction()
+    channel.correction_table = None
+    monkeypatch.setattr("aiapy.response.channel.get_correction_table", load_table)
+    assert_quantity_allclose(channel.eve_correction(), expected)
+    assert_quantity_allclose(channel.eve_correction(), 2 * expected)
+
+
+def test_degradation_uses_one_calibration(two_epoch_channel, monkeypatch) -> None:
+    channel = two_epoch_channel
+    channel.include_eve_correction = True
+    times = channel.correction_table["T_START"]
+    # Doubling both areas changes only the EVE normalization, since degradation uses their ratio.
+    newer = channel.correction_table.copy()
+    newer["VER_NUM"] = 10
+    newer["EFF_AREA"] *= 2
+    channel.correction_table = vstack([channel.correction_table, newer])
+    expected = channel.degradation(times)
+
+    def change_version(*args, **kwargs):
+        result = estimate_degradation(*args, **kwargs)
+        channel.calibration_version = 10
+        return result
+
+    monkeypatch.setattr("aiapy.calibrate.estimate_degradation", change_version)
+    assert_quantity_allclose(channel.degradation(times), expected)
+    assert_quantity_allclose(channel.degradation(times), 2 * expected)
+
+
+def test_eve_correction_across_epochs(two_epoch_channel) -> None:
+    channel = two_epoch_channel
+    table = channel.correction_table
     # The first epoch sets the normalization, but each epoch selects its own wavelength.
     expected = table["EFF_AREA"][0] / ([1, 2] * u.cm**2)
     times = table["T_START"]
