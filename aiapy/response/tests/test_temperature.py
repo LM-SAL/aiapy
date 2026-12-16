@@ -21,6 +21,11 @@ def spectra():
     return get_source_spectra()
 
 
+@pytest.fixture(scope="module")
+def spectra_chianti11():
+    return get_source_spectra("chianti11")
+
+
 def test_source_spectra(spectra) -> None:
     assert spectra.meta["source"] == "aia_V9_fullemiss.genx"
     assert spectra.meta["chianti_version"] == "9.0.1"
@@ -59,10 +64,45 @@ def test_chiantifix_requires_thin_filter(spectra) -> None:
         get_temperature_response(channel, spectra, chiantifix=True)
 
 
+@pytest.mark.parametrize(
+    ("channel", "log_t", "expected", "rtol"),
+    [
+        # sun-data/solar-dynamics-observatory#28 uses a shorter continuum grid and boosts only one He II line.
+        (94, 6.0, 1.60677102e-27, 2e-4),
+        (94, 6.4, 1.34141879e-28, 3e-3),
+        (94, 7.0, 1.91762518e-27, 2e-4),
+        (335, 6.4, 4.95033912e-27, 1.5e-3),
+        (335, 7.0, 4.59150350e-28, 1.5e-3),
+        # Candidate SolarSoft V11 (Feldman 1992, chianti.ioneq, both He II lines boosted), evenorm=0.
+        (94, 6.3, 2.28672534e-28, 1e-3),
+        (304, 4.9, 4.12332392e-25, 1e-3),
+    ],
+)
+def test_temperature_response_chianti11(spectra_chianti11, channel, log_t, expected, rtol) -> None:
+    temperature, response = get_temperature_response(Channel(channel * u.angstrom), spectra_chianti11)
+    target = 10**log_t * u.K
+    index = np.argmin(abs(temperature - target))
+    assert_quantity_allclose(temperature[index], target)
+    assert_quantity_allclose(response[index], expected * u.Unit("cm5 DN / (pix s)"), rtol=rtol)
+
+
+def test_source_spectra_chianti11(spectra_chianti11) -> None:
+    assert spectra_chianti11.meta["chianti_version"] == "11.0.2"
+    assert "chiantifix" not in spectra_chianti11.meta
+    channel = Channel(94 * u.angstrom, include_eve_correction=True)
+    with pytest.raises(ValueError, match="get_source_spectra"):
+        get_temperature_response(channel, spectra_chianti11, chiantifix=True)
+
+
 def test_chiantifix_requires_ssw_spectra(spectra) -> None:
     other = SourceSpectra(spectra.temperature, spectra.wavelength, spectra.data)
     with pytest.raises(ValueError, match="get_source_spectra"):
         get_temperature_response(Channel(94 * u.angstrom, include_eve_correction=True), other, chiantifix=True)
+
+
+def test_get_source_spectra_unknown_source() -> None:
+    with pytest.raises(ValueError, match="must be one of 'solarsoft', 'chianti11', not 'chianti10'"):
+        get_source_spectra("chianti10")
 
 
 def test_temperature_response_rejects(spectra) -> None:

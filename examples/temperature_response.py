@@ -46,9 +46,17 @@ channel = Channel(94 * u.angstrom, include_eve_correction=True)
 temperature, response = get_temperature_response(channel, spectra, obstime)
 _, response_chiantifix = get_temperature_response(channel, spectra, obstime, chiantifix=True)
 
+###############################################################################
+# In CHIANTI 11 the Fe XIV line near 93.6 Å moved out of the passband,
+# lowering the warm 94 Å response. The chiantifix applies only to SolarSoft.
+
+spectra_chianti11 = get_source_spectra("chianti11")
+_, response_chianti11 = get_temperature_response(channel, spectra_chianti11, obstime)
+
 fig, ax = plt.subplots()
-ax.loglog(temperature, response, label="94 Å")
-ax.loglog(temperature, response_chiantifix, label="94 Å with chiantifix")
+ax.loglog(temperature, response, label="94 Å, SolarSoft (CHIANTI 9)")
+ax.loglog(temperature, response_chiantifix, label="94 Å, SolarSoft with chiantifix")
+ax.loglog(temperature, response_chianti11, label="94 Å, CHIANTI 11")
 ax.set(xlim=(1e5, 1e8), ylim=(1e-30, 1e-26), xlabel=xlabel, ylabel=ylabel)
 ax.legend(frameon=False)
 
