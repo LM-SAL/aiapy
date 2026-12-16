@@ -34,38 +34,31 @@ _EMISSIVITY_FILES = {"solarsoft": "emissivity_v9", "chianti11": "emissivity_chia
     defer_download=True,
 )
 def get_source_spectra(source="solarsoft"):
-    r"""
-    The emissivity of an optically thin plasma for the AIA temperature responses.
+    """
+    Load precomputed line and continuum emissivities for AIA temperature responses.
 
-    Both sources are summed line and continuum emissivities on a 0.1 Å grid from 1 to 901 Å
-    and log T from 4 to 9 in steps of 0.05, with the plasma of SolarSoft's
-    ``aia_V9_fullemiss.genx``: Feldman 1992 extended coronal abundances, the CHIANTI
-    ionization equilibrium, a constant pressure of :math:`10^{15}` K cm\\ :sup:`-3`,
-    and the He II 304 Å doublet boosted by 20 for its optical depth.
-    SolarSoft's V9 file boosts only the weak member of the doublet, because its exact
-    wavelength match for the strong one failed on CHIANTI 9 (V6 and V8 boosted both);
-    ``"chianti11"`` boosts both, so its 304 Å response is about 2.7 times SolarSoft's
-    at He II temperatures.
-    ``meta`` records these settings, and for ``"solarsoft"`` the ``aia_V9_chiantifix.genx``
-    correction used by `get_temperature_response`.
+    The first call for each source downloads and caches its FITS file.
 
     Parameters
     ----------
     source : `str`, optional
-        ``"solarsoft"`` is the emissivity that SolarSoft uses, from ``aia_V9_fullemiss.genx``
-        (CHIANTI 9.0.1), with each line moved to the nearest grid wavelength.
-        ``"chianti11"`` is computed from CHIANTI 11.0.2 with fiasco, with each line shared
-        between the two grid wavelengths around it, so folding it with a linearly interpolated
-        effective area gives the response at the line's exact wavelength.
-        Between CHIANTI 9 and 11 the Fe XIV line at 93.614 Å moved to 91.273 Å, out of the
-        94 Å passband, which lowers the 94 Å response at log T 6.3 by two thirds; the
-        chiantifix does not apply to it.
-        Between log T 6.1 and 6.4 its 94 Å response is 0.18 to 0.56 of that of ``"solarsoft"``
-        with the chiantifix, so take care with 94 Å on its own there.
+        ``"solarsoft"`` (default) uses SolarSoft's ``aia_V9_fullemiss.genx``
+        (CHIANTI 9.0.1). Only this source supports ``chiantifix``.
+        ``"chianti11"`` uses CHIANTI 11.0.2 spectra computed with fiasco.
 
     Returns
     -------
     `sunkit_instruments.response.SourceSpectra`
+        Emissivity from 1 to 901 Å in 0.1 Å steps. The ``meta`` attribute records
+        the plasma model, abundances and empirical corrections.
+
+    Notes
+    -----
+    Use care when interpreting 94 Å alone between log T = 6.1 and 6.4.
+    The Fe XIV line near 93.6 Å moved out of the passband in CHIANTI 11.
+    Its 94 Å response is 18% to 56% of SolarSoft's with ``chiantifix`` in this range.
+    At log T = 4.9 the 304 Å response is about 2.7 times SolarSoft's because
+    the CHIANTI 11 file boosts both He II lines and SolarSoft V9 boosts only one.
     """
     if source not in _EMISSIVITY_FILES:
         msg = f"source must be one of {', '.join(map(repr, _EMISSIVITY_FILES))}, not {source!r}"
@@ -83,7 +76,7 @@ def get_source_spectra(source="solarsoft"):
             "pressure": header["PRESSURE"] * u.K / u.cm**3,
             "fixes": list(header["HISTORY"]),
         }
-        if "EMISFILE" in header:  # SolarSoft's file has its chiantifix
+        if "CHIANTIFIX" in hdul:
             chiantifix = hdul["CHIANTIFIX"].data
             meta["source"] = header["EMISFILE"]
             meta["chiantifix"] = {

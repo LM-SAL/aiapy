@@ -47,9 +47,8 @@ temperature, response = get_temperature_response(channel, spectra, obstime)
 _, response_chiantifix = get_temperature_response(channel, spectra, obstime, chiantifix=True)
 
 ###############################################################################
-# The emissivity can also come from CHIANTI 11, computed with fiasco. Between
-# CHIANTI 9 and 11 the Fe XIV line at 93.6 Å moved out of the 94 Å passband,
-# so the warm 94 Å response is lower still. The chiantifix does not apply to it.
+# In CHIANTI 11 the Fe XIV line near 93.6 Å moved out of the passband,
+# lowering the warm 94 Å response. The chiantifix applies only to SolarSoft.
 
 spectra_chianti11 = get_source_spectra("chianti11")
 _, response_chianti11 = get_temperature_response(channel, spectra_chianti11, obstime)
