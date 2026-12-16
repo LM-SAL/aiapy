@@ -44,6 +44,12 @@ def estimate_light_leak(smap, *, light_leak_table=None):
     It does not scale with the size of the map's pixels, so correct for it
     before rebinning the map too.
 
+    .. warning::
+
+        Beyond about 2450 pixels from detector center (1.5 solar radii),
+        version 2 of the table overestimates the leak in observations since
+        2023. Subtraction can leave a negative signal in the corners.
+
     Parameters
     ----------
     smap : `~sunpy.map.sources.AIAMap`
@@ -61,9 +67,8 @@ def estimate_light_leak(smap, *, light_leak_table=None):
     ------
     ValueError
         If the pixels of the map are not those of level 1 (0.6 arcsec, to within 1%), as after rebinning.
-        If the table has no row for the map's ``WAVE_STR`` at its time, or
-        if the row is for a flat field other than the map's ``FLAT_REC``: level 1 has taken up a flat field the
-        table does not know, and a newer version of the table is needed.
+        If the header lacks ``WAVE_STR`` or ``FLAT_REC``, the table has no unique
+        row for the filter and observation time, or the flat fields differ.
 
     See Also
     --------
@@ -78,17 +83,20 @@ def estimate_light_leak(smap, *, light_leak_table=None):
             "The leak is that of one level 1 pixel, so correct for it before rebinning the map."
         )
         raise ValueError(msg)
+    for key in ("WAVE_STR", "FLAT_REC"):
+        if key not in smap.meta:
+            msg = f"The map is missing {key}, which is required to estimate the light leak."
+            raise ValueError(msg)
     if light_leak_table is None:
         light_leak_table = get_light_leak_table()
     wave_str = smap.meta["wave_str"]
     time = smap.date
-    rows = light_leak_table[
-        (light_leak_table["WAVE_STR"] == wave_str)
-        & (light_leak_table["T_START"] <= time)
-        & (time < light_leak_table["T_STOP"])
-    ]
+    channel = light_leak_table[light_leak_table["WAVE_STR"] == wave_str]
+    rows = channel[(channel["T_START"] <= time) & (time < channel["T_STOP"])]
     if len(rows) != 1:
-        msg = f"The leak table has {len(rows)} rows for {wave_str} at {time.isot}, not one."
+        msg = f"The leak table has {len(rows)} rows for {wave_str} at {time.isot}."
+        if len(channel) and time >= channel["T_STOP"].max():
+            msg += " For dates beyond its coverage, a newer version of the table is needed."
         raise ValueError(msg)
     row = rows[0]
     if smap.meta["flat_rec"] != row["FLAT_REC"]:

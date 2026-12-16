@@ -123,11 +123,20 @@ def test_light_leak_save(func, light_leak_table, tmp_path) -> None:
     assert smap.meta["bitpix"] == 16
 
 
+@pytest.mark.parametrize("key", ["WAVE_STR", "FLAT_REC"])
+def test_estimate_light_leak_missing_keyword(light_leak_table, key) -> None:
+    smap = leak_map()
+    del smap.meta[key]
+    with pytest.raises(ValueError, match=key):
+        estimate_light_leak(smap, light_leak_table=light_leak_table)
+
+
 @pytest.mark.parametrize(
     ("kwargs", "match"),
     [
         ({"wave_str": "131_THIN"}, r"The leak table has 0 rows for 131_THIN at"),
         ({"obstime": "2026-10-01T00:00:00"}, r"The leak table has 0 rows for 94_THIN at"),
+        ({"obstime": "2027-08-01T00:00:00"}, r"a newer version of the table is needed"),
         ({"flat_rec": "aia.flatfield[:#800]"}, r"a newer version of the table is needed"),
         # Pixels summed or averaged 4 x 4
         ({"scale": 2.4}, r"correct for it before rebinning the map"),
@@ -144,6 +153,11 @@ def test_get_light_leak_table_from_file(light_leak_table, tmp_path) -> None:
     table = get_light_leak_table(path)
     assert table.colnames == light_leak_table.colnames
     assert_quantity_allclose(table["LEAK"], light_leak_table["LEAK"])
+
+
+def test_get_light_leak_table_unknown_version() -> None:
+    with pytest.raises(ValueError, match="Unknown light leak table version 0"):
+        get_light_leak_table(version=0)
 
 
 @pytest.mark.remote_data

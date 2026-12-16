@@ -393,10 +393,20 @@ def get_light_leak_table(source=None, *, version=None) -> QTable:
     `~astropy.table.QTable`
         Table of the leak.
 
+    Raises
+    ------
+    ValueError
+        If the requested version is unavailable for download.
+
     See Also
     --------
     aiapy.calibrate.estimate_light_leak
     """
     if source is None:
-        source = _fetch_light_leak_table(max(_URL_HASH_LIGHT_LEAK_TABLE) if version is None else version)
+        if version is None:
+            version = max(_URL_HASH_LIGHT_LEAK_TABLE)
+        if version not in _URL_HASH_LIGHT_LEAK_TABLE:
+            msg = f"Unknown light leak table version {version}. Choose from {sorted(_URL_HASH_LIGHT_LEAK_TABLE)}."
+            raise ValueError(msg)
+        source = _fetch_light_leak_table(version)
     return QTable.read(source, format="ascii.ecsv")
