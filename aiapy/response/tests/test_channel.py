@@ -356,6 +356,6 @@ def test_get_wavelength_response(focal_plane_filter, obstime) -> None:
     assert response.shape == obstime.shape + wavelength.shape
     assert_quantity_allclose(wavelength, channel.wavelength)
     assert_quantity_allclose(response, channel.wavelength_response(obstime=obstime))
-    # The 94 Å channel also receives light from the 304 Å channel by default.
+    channel.include_crosstalk = True
     _, with_crosstalk = get_wavelength_response(94 * u.angstrom, obstime, **options)
-    assert (with_crosstalk > response).any()
+    assert_quantity_allclose(with_crosstalk, channel.wavelength_response(obstime=obstime))
