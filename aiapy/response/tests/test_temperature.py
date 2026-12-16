@@ -9,6 +9,7 @@ from astropy.tests.helper import assert_quantity_allclose
 from aiapy.calibrate.utils import get_correction_table
 from aiapy.response import Channel, get_source_spectra, get_temperature_response
 from aiapy.tests.data import get_test_filepath
+from aiapy.utils import AIApyUserWarning
 
 pytestmark = pytest.mark.remote_data
 
@@ -70,6 +71,26 @@ def test_temperature_response_rejects(spectra) -> None:
         get_temperature_response(Channel(1600 * u.angstrom), spectra)
     with pytest.raises(TypeError, match="not Quantity"):
         get_temperature_response(94 * u.angstrom, spectra)
+
+
+@pytest.mark.parametrize(("lower", "upper"), [(192, 901), (1, 194)])
+def test_partial_wavelength_coverage(spectra, lower, upper) -> None:
+    channel = Channel(193 * u.angstrom)
+    wave = spectra.wavelength
+    keep = (wave >= lower * u.angstrom) & (wave <= upper * u.angstrom)
+    partial = SourceSpectra(spectra.temperature, wave[keep], spectra.data[:, keep])
+    with pytest.warns(AIApyUserWarning, match="part of the 193 Å"):
+        _, response = get_temperature_response(channel, partial)
+    assert_quantity_allclose(response, partial.temperature_response(channel))
+
+
+def test_zero_response_outside_spectra(spectra) -> None:
+    channel = Channel(193 * u.angstrom)
+    # The 193 Å channel has zero response below 40 Å.
+    keep = spectra.wavelength >= 40 * u.angstrom
+    trimmed = SourceSpectra(spectra.temperature, spectra.wavelength[keep], spectra.data[:, keep])
+    _, response = get_temperature_response(channel, trimmed)
+    assert_quantity_allclose(response, spectra.temperature_response(channel))
 
 
 def test_temperature_response_keeps_eve_setting(spectra, monkeypatch) -> None:

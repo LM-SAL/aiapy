@@ -2,6 +2,7 @@
 Temperature response functions for the AIA EUV channels.
 """
 
+import warnings
 from copy import copy
 
 import numpy as np
@@ -12,6 +13,7 @@ from astropy.io import fits
 
 from aiapy.data._manager import manager
 from aiapy.response.channel import Channel
+from aiapy.utils import AIApyUserWarning
 
 __all__ = ["get_source_spectra", "get_temperature_response"]
 
@@ -57,6 +59,23 @@ def get_source_spectra():
     return SourceSpectra(temperature, wavelength, emissivity, density=meta["pressure"] / temperature, meta=meta)
 
 
+def _check_wavelength_coverage(channel, wavelength):
+    lower, upper = wavelength.min(), wavelength.max()
+    if not lower <= channel.channel <= upper:
+        msg = f"The spectra cover {lower:.0f} to {upper:.0f}, which leaves out the {channel.name} Å channel"
+        raise ValueError(msg)
+
+    grid = channel.wavelength
+    outside = (grid < lower) | (grid > upper)
+    if outside.any() and np.any(channel.wavelength_response()[outside] != 0):
+        warnings.warn(
+            f"The spectra cover only part of the {channel.name} Å channel response. "
+            "The temperature response may be underestimated.",
+            AIApyUserWarning,
+            stacklevel=3,
+        )
+
+
 def get_temperature_response(channel, spectra, obstime=None, *, chiantifix=False):
     """
     Return the temperature grid and response of an AIA EUV channel.
@@ -68,6 +87,8 @@ def get_temperature_response(channel, spectra, obstime=None, *, chiantifix=False
     spectra : `sunkit_instruments.response.SourceSpectra`
         Emissivity from `get_source_spectra` or custom spectra covering the
         channel. Supply wavelengths in Å when constructing custom spectra.
+        If the spectra include the nominal wavelength but omit part of the
+        response, the calculation returns the partial response with a warning.
     obstime : `~astropy.time.Time`, optional
         Observation time or array of times. If omitted, no time-dependent
         degradation is applied and EVE normalization uses the first epoch.
@@ -91,10 +112,7 @@ def get_temperature_response(channel, spectra, obstime=None, *, chiantifix=False
     channel = copy(channel)
     include_eve = channel.include_eve_correction
     channel.include_eve_correction = False
-    lower, upper = spectra.wavelength.min(), spectra.wavelength.max()
-    if not lower <= channel.channel <= upper:
-        msg = f"The spectra cover {lower:.0f} to {upper:.0f}, which leaves out the {channel.name} Å channel"
-        raise ValueError(msg)
+    _check_wavelength_coverage(channel, spectra.wavelength)
     if chiantifix:
         if channel.focal_plane_filter == "thick":
             msg = "chiantifix requires a thin focal-plane filter"
