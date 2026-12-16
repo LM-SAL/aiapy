@@ -76,12 +76,12 @@ class Channel(AbstractChannel):
     include_crosstalk : `bool`, optional
         If true, include the effect of crosstalk between channels that share a telescope
     focal_plane_filter : `str`, optional
-        The focal-plane filter the image was taken through: ``"thin"`` (the default)
-        or ``"thick"``, as in the ``WAVE_STR`` keyword (for example ``94_THICK``).
-        Only the EUV channels have a thick filter.
-        The degradation and the EVE correction are those of the thin filter, as in SolarSoft.
-        For 131 Å the thick filter passes 0.106 of what the thin one does here, but 0.083 in the
-        ``aia.response`` series at the JSOC, which the ``EFF_AREA`` of level 1 headers follows.
+        Use ``"thin"`` (default) or ``"thick"`` to match the image's ``WAVE_STR`` keyword
+        (for example, ``94_THICK``). Only EUV channels have a thick filter.
+        Both filters use the thin filter's degradation and EVE correction, as in SolarSoft.
+        For the 131 Å channel, the SolarSoft instrument file gives a thick-to-thin
+        effective area ratio of 0.1061 at 131.2 Å. The JSOC ``aia.response`` table
+        gives 0.0832, consistent with ``EFF_AREA`` in level 1 headers.
     correction_table : `~astropy.table.Table` or `str`, optional
         Table of correction parameters or path to correction table file.
         If not specified, the latest version is fetched from SSW.
@@ -369,7 +369,9 @@ class Channel(AbstractChannel):
         else:
             times, shape = obstime.ravel(), obstime.shape
         # SolarSoft calibrates both filters against the thin effective area.
-        thin = self if self.focal_plane_filter == "thin" else type(self)(self.channel, instrument_file=self._instrument_data)
+        thin = self
+        if self.focal_plane_filter == "thick":
+            thin = type(self)(self.channel, instrument_file=self._instrument_data)
         wavelength = thin.wavelength
         area = thin._pristine_effective_area
         factors = []

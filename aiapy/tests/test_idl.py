@@ -117,7 +117,7 @@ def test_wavelength_response_consistent(idl_environment, channel, kwargs, keywor
     if channel == 4500 * u.angstrom and ("obstime" in kwargs or "include_eve_correction" in kwargs):
         pytest.skip("The correction tables of SSW have no 4500 Å calibration")
     fuv = channel in FUV_CHANNELS
-    thick = "_THICK" if "focal_plane_filter" in kwargs else ""
+    thick = "_THICK" if kwargs.get("focal_plane_filter") == "thick" else ""
     if fuv and thick:
         pytest.skip("The FUV channels have no thick focal-plane filter")
     kwargs = dict(kwargs)

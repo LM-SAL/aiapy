@@ -103,6 +103,13 @@ def test_thick_focal_plane_filter(channel) -> None:
     obstime = astropy.time.Time("2015-01-01T00:00:00")
     assert thick.eve_correction(obstime) == thin.eve_correction(obstime)
     assert thick.degradation(obstime) == thin.degradation(obstime)
+    times = astropy.time.Time(["2012-01-01", "2015-01-01"])
+    expected_eve = u.Quantity([thin.eve_correction(t) for t in times])
+    for current in (thin, thick):
+        current.include_eve_correction = True
+        assert_quantity_allclose(current.eve_correction(times), expected_eve)
+        expected = u.Quantity([current.wavelength_response(t) for t in times])
+        assert_quantity_allclose(current.wavelength_response(times), expected)
 
 
 @pytest.mark.parametrize(
