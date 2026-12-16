@@ -72,6 +72,21 @@ def test_temperature_response_rejects(spectra) -> None:
         get_temperature_response(94 * u.angstrom, spectra)
 
 
+def test_temperature_response_keeps_eve_setting(spectra, monkeypatch) -> None:
+    channel = Channel(94 * u.angstrom, include_eve_correction=True)
+    _, expected = get_temperature_response(channel, spectra, chiantifix=True)
+    integrate = spectra.temperature_response
+
+    def change_eve(base):
+        channel.include_eve_correction = False
+        return integrate(base)
+
+    monkeypatch.setattr(spectra, "temperature_response", change_eve)
+    _, response = get_temperature_response(channel, spectra, chiantifix=True)
+    assert_quantity_allclose(response, expected)
+    assert not channel.include_eve_correction
+
+
 def test_temperature_response_obstime_array(spectra) -> None:
     channel = Channel(94 * u.angstrom)
     obstime = astropy.time.Time(["2015-01-01T00:00:00", "2020-01-01T00:00:00"], scale="utc")

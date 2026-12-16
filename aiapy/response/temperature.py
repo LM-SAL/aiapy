@@ -87,6 +87,10 @@ def get_temperature_response(channel, spectra, obstime=None, *, chiantifix=False
     if not isinstance(channel, Channel):
         msg = f"channel must be an aiapy.response.Channel, not {type(channel).__name__}"
         raise TypeError(msg)
+    # Use one set of calibration settings even if the caller reconfigures the channel.
+    channel = copy(channel)
+    include_eve = channel.include_eve_correction
+    channel.include_eve_correction = False
     lower, upper = spectra.wavelength.min(), spectra.wavelength.max()
     if not lower <= channel.channel <= upper:
         msg = f"The spectra cover {lower:.0f} to {upper:.0f}, which leaves out the {channel.name} Å channel"
@@ -98,18 +102,16 @@ def get_temperature_response(channel, spectra, obstime=None, *, chiantifix=False
         if "chiantifix" not in spectra.meta:
             msg = "chiantifix only applies to the SolarSoft emissivity from get_source_spectra()"
             raise ValueError(msg)
-        if not channel.include_eve_correction:
+        if not include_eve:
             msg = "chiantifix was derived for the EVE-normalized response; use include_eve_correction=True"
             raise ValueError(msg)
 
     # Integrate once for all times. The chiantifix scales with degradation alone.
-    base = copy(channel)
-    base.include_eve_correction = False
-    response = spectra.temperature_response(base)
-    if channel.include_eve_correction:
-        response = response * base.eve_correction(obstime)[..., np.newaxis]
+    response = spectra.temperature_response(channel)
+    if include_eve:
+        response = response * channel.eve_correction(obstime)[..., np.newaxis]
     if chiantifix:
         response = response + spectra.meta["chiantifix"][channel.name]
     if obstime is not None:
-        response = response * base.degradation(obstime)[..., np.newaxis]
+        response = response * channel.degradation(obstime)[..., np.newaxis]
     return spectra.temperature, response
