@@ -2,11 +2,34 @@
 Response (``aiapy.response``)
 =============================
 
+.. _channel-migration:
+
 Moving from the ``Channel`` of aiapy 0.12
 =========================================
 
-`~aiapy.response.Channel` takes its options when it is made, and its methods take only the time of the observation.
-With ``channel = Channel(94 * u.angstrom)`` in both columns, calls written for aiapy 0.12 become:
+.. warning::
+
+    Calls such as ``channel.wavelength_response()`` still run, but the result now includes the pixel solid angle.
+    This changes both the values and the units, from ``cm2 DN / ph`` to ``cm2 DN sr / (ph pix)``.
+    Divide by ``channel.pixel_solid_angle`` to recover the previous units.
+
+Pass calibration and crosstalk options to `~aiapy.response.Channel`.
+For example, the following calls give the same response in ``cm2 DN / ph`` at time ``t``.
+
+.. code-block:: python
+
+    # aiapy 0.12
+    channel = Channel(94 * u.angstrom)
+    response = channel.wavelength_response(obstime=t, include_eve_correction=True, correction_table=table)
+
+    # Now
+    channel = Channel(94 * u.angstrom, include_eve_correction=True, correction_table=table)
+    response = channel.wavelength_response(obstime=t) / channel.pixel_solid_angle
+
+With ``include_eve_correction=True`` and no observation time, the first calibration epoch now sets the EVE correction.
+This raises ``ValueError`` if the table lacks a calibration for the channel, as SolarSoft's tables do for 4500 Å.
+
+In both columns below, ``channel = Channel(94 * u.angstrom)``.
 
 .. list-table::
     :header-rows: 1
@@ -14,8 +37,6 @@ With ``channel = Channel(94 * u.angstrom)`` in both columns, calls written for a
 
     * - aiapy 0.12
       - Now
-    * - ``channel.wavelength_response(obstime=t, include_eve_correction=True, correction_table=table)``
-      - ``Channel(94 * u.angstrom, include_eve_correction=True, correction_table=table).wavelength_response(obstime=t)``
     * - ``channel.wavelength_response()``, in ``cm2 DN / ph``
       - ``channel.wavelength_response() / channel.pixel_solid_angle``
     * - ``channel.eve_correction(t, correction_table=table)``
@@ -24,8 +45,6 @@ With ``channel = Channel(94 * u.angstrom)`` in both columns, calls written for a
       - ``Channel(94 * u.angstrom, include_crosstalk=False).effective_area()``
     * - ``channel.crosstalk``
       - ``channel.effective_area() - Channel(94 * u.angstrom, include_crosstalk=False).effective_area()``
-    * - ``channel.gain``
-      - ``channel.energy_per_photon / channel.energy_per_electron * channel.camera_gain``
     * - ``channel.contamination``
       - Included in ``channel.effective_area()``
     * - ``channel.plate_scale``
