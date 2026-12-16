@@ -15,9 +15,9 @@ import astropy.units as u
 from aiapy.response import Channel, get_source_spectra, get_temperature_response
 
 ###############################################################################
-# The temperature response folds the emissivity of an optically thin plasma
-# with the wavelength response of a channel. `aiapy.response.get_source_spectra`
-# returns the emissivity that SolarSoft uses, which is downloaded the first time.
+# The temperature response combines the plasma emissivity with the channel's
+# wavelength response. Load SolarSoft's precomputed CHIANTI spectra once and
+# reuse them for all six channels.
 
 spectra = get_source_spectra()
 print(spectra.meta["chianti_version"], spectra.meta["abundance"])
@@ -32,32 +32,24 @@ fig, ax = plt.subplots()
 for wavelength in [94, 131, 171, 193, 211, 335] * u.angstrom:
     channel = Channel(wavelength, include_eve_correction=True)
     temperature, response = get_temperature_response(channel, spectra, obstime)
-    ax.plot(temperature, response, label=f"{wavelength.value:.0f} Å")
-ax.set_xscale("log")
-ax.set_yscale("log")
-ax.set_xlim(1e5, 1e8)
-ax.set_ylim(1e-28, 1e-23)
-ax.set_xlabel(f"$T$ [{temperature.unit.to_string('latex')}]")
-ax.set_ylabel(f"$R(T)$ [{response.unit.to_string('latex')}]")
+    ax.loglog(temperature, response, label=f"{wavelength.value:.0f} Å")
+xlabel = f"$T$ [{temperature.unit.to_string('latex')}]"
+ylabel = f"$R(T)$ [{response.unit.to_string('latex')}]"
+ax.set(xlim=(1e5, 1e8), ylim=(1e-28, 1e-23), xlabel=xlabel, ylabel=ylabel)
 ax.legend(frameon=False)
 
 ###############################################################################
-# SolarSoft also has an empirical correction to the 94 Å response for emission
-# missing from CHIANTI, the "chiantifix".
+# SolarSoft's empirical correction for missing 94 Å emission, the "chiantifix",
+# applies to the EVE-normalized response with the thin filter.
 
 channel = Channel(94 * u.angstrom, include_eve_correction=True)
 temperature, response = get_temperature_response(channel, spectra, obstime)
 _, response_chiantifix = get_temperature_response(channel, spectra, obstime, chiantifix=True)
 
 fig, ax = plt.subplots()
-ax.plot(temperature, response, label="94 Å")
-ax.plot(temperature, response_chiantifix, label="94 Å with chiantifix")
-ax.set_xscale("log")
-ax.set_yscale("log")
-ax.set_xlim(1e5, 1e8)
-ax.set_ylim(1e-30, 1e-26)
-ax.set_xlabel(f"$T$ [{temperature.unit.to_string('latex')}]")
-ax.set_ylabel(f"$R(T)$ [{response.unit.to_string('latex')}]")
+ax.loglog(temperature, response, label="94 Å")
+ax.loglog(temperature, response_chiantifix, label="94 Å with chiantifix")
+ax.set(xlim=(1e5, 1e8), ylim=(1e-30, 1e-26), xlabel=xlabel, ylabel=ylabel)
 ax.legend(frameon=False)
 
 ###############################################################################
@@ -70,13 +62,8 @@ temperature, response = get_temperature_response(channel, spectra, obstimes)
 
 fig, ax = plt.subplots()
 for t, row in zip(obstimes, response, strict=True):
-    ax.plot(temperature, row, label=t.strftime("%Y"))
-ax.set_xscale("log")
-ax.set_yscale("log")
-ax.set_xlim(1e5, 1e8)
-ax.set_ylim(1e-29, 1e-26)
-ax.set_xlabel(f"$T$ [{temperature.unit.to_string('latex')}]")
-ax.set_ylabel(f"$R(T)$ [{response.unit.to_string('latex')}]")
+    ax.loglog(temperature, row, label=t.strftime("%Y"))
+ax.set(xlim=(1e5, 1e8), ylim=(1e-29, 1e-26), xlabel=xlabel, ylabel=ylabel)
 ax.legend(frameon=False)
 
 plt.show()
