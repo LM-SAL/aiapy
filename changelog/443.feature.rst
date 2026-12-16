@@ -1,0 +1,1 @@
+Added `aiapy.response.get_source_spectra` and `aiapy.response.get_temperature_response` to calculate AIA EUV temperature responses from SolarSoft emissivity data without IDL.
