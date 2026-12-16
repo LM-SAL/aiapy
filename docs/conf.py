@@ -149,6 +149,7 @@ intersphinx_mapping = {
     "astropy": ("https://docs.astropy.org/en/stable/", None),
     "drms": ("https://docs.sunpy.org/projects/drms/en/stable/", None),
     "matplotlib": ("https://matplotlib.org/stable", None),
+    "ndcube": ("https://docs.sunpy.org/projects/ndcube/en/stable/", None),
     "numpy": ("https://numpy.org/doc/stable/", (None, "http://www.astropy.org/astropy-data/intersphinx/numpy.inv")),
     "parfive": ("https://parfive.readthedocs.io/en/stable/", None),
     "pyerfa": ("https://pyerfa.readthedocs.io/en/stable/", None),

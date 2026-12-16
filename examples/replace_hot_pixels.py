@@ -62,8 +62,8 @@ positions, values = fetch_spikes(aia_map)
 # Now we are ready to respike the level 1 AIA image. The
 # `aiapy.calibrate.respike` function performs the respike operation on the given
 # input image and returns a `~sunpy.map.Map` with the respiked image. This
-# operation also alters the metadata by updating the ``LVL_NUM``, ``NSPIKES``,
-# and ``COMMENTS`` keywords.
+# operation also alters the metadata by updating the ``LVL_NUM``, ``NSPIKES``
+# and ``HISTORY`` keywords.
 #
 # Note that explicitly specifying the spike positions and values is optional.
 # If they are not given, they are automatically queried from the JSOC.
@@ -113,6 +113,6 @@ plt.show()
 ###############################################################################
 # Lastly, let's check the metadata in both the level 1 and resulting
 # 0.5 images to double check that the appropriate keywords have been updated.
-for k in ["lvl_num", "nspikes", "comments"]:
+for k in ["lvl_num", "nspikes", "history"]:
     print(f"Level 1: {k}: {aia_map_cutout.meta.get(k)}")
     print(f"Level 0.5: {k}: {aia_map_respiked_cutout.meta.get(k)}")

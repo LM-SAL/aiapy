@@ -1,0 +1,1 @@
+`aiapy.calibrate.register` no longer copies the ``BLANK`` keyword to the registered map. It only applies to integer data, and saving a registered map raised a ``VerifyWarning`` because of it.

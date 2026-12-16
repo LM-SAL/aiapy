@@ -17,6 +17,7 @@ from sunpy.util.decorators import deprecated
 from aiapy.calibrate.utils import LATEST_CORRECTION_VERSION, _select_epoch_from_correction_table, get_correction_table
 from aiapy.utils import AIApyUserWarning, detector_dimensions
 from aiapy.utils.decorators import validate_channel
+from aiapy.utils.utils import _add_history
 
 __all__ = ["correct_degradation", "degradation", "estimate_degradation", "register"]
 
@@ -83,6 +84,12 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
             stacklevel=2,
         )
     header, full_frame = _target_grid(smap)
+    # Only what the caller passed is recorded, not the defaults that are filled in below
+    passed = ""
+    for key, value in kwargs.items():
+        # A string keeps its quotes, a number is written as it prints, and anything else is only marked
+        text = repr(value) if isinstance(value, str) else value if np.isscalar(value) or value is None else "<supplied>"
+        passed += f", {key}={text}"
     kwargs.setdefault("auto_extent", None if full_frame else "edges")
     if algorithm != "exact":
         # Input and output share a frame, so coordinates always round-trip; skip reproject's check.
@@ -92,6 +99,8 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     kwargs.setdefault("block_size", (1024, 1024) if kwargs["parallel"] else None)
     vmin, vmax = np.nanmin(smap.data), np.nanmax(smap.data)
     missing = vmin if missing is None else missing
+    # The fill value that is used: the default, the minimum of the input, cannot be read off the output
+    call = f"register(missing={missing}, order={order}, algorithm={algorithm!r}{passed})"
     if algorithm == "interpolation":
         kwargs["order"] = order
     nan_mask = np.isnan(smap.data)
@@ -123,7 +132,8 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
     # Reprojection retains only WCS metadata.
     new_meta = copy.deepcopy(smap.meta)
     # The PC matrix written below replaces the older CROTA and CD forms.
-    for key in ("crota1", "crota2", "cd1_1", "cd1_2", "cd2_1", "cd2_2"):
+    # BLANK only applies to integer data, and astropy warns when a floating point image is saved with it.
+    for key in ("crota1", "crota2", "cd1_1", "cd1_2", "cd2_1", "cd2_2", "blank"):
         new_meta.pop(key, None)
     # Keep the input's times; reprojection rewrites them from the reference date.
     new_meta.update({k: v for k, v in smap_l15.meta.items() if not k.startswith(("date", "mjd"))})
@@ -143,6 +153,7 @@ def register(smap, *, missing=None, order=3, algorithm="interpolation", **kwargs
             "bitpix": -8 * data.dtype.itemsize,
         }
     )
+    _add_history(new_meta, call)
     return smap._new_instance(data, new_meta, plot_settings=smap.plot_settings)
 
 
@@ -154,6 +165,13 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
     dividing the observed intensity by the correction factor calculated by
     `estimate_degradation`. Any keyword arguments that can be passed to
     `estimate_degradation` can also be passed in here.
+
+    The corrected image is the one the telescope would have taken at the first
+    calibration epoch, so ``EFF_AREA`` is set to the effective area at that
+    epoch and ``EFF_AR_V`` to the version of the calibration.
+    An image taken through a thick focal-plane filter is corrected too, but
+    keeps both keywords, as only the rows of the thin filter are read from
+    the correction table.
 
     Parameters
     ----------
@@ -175,13 +193,30 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
     --------
     estimate_degradation
     """
+    # The version alone does not fix the factor: tables of one version differ between sources
+    supplied = "" if correction_table is None else "correction_table=<supplied>, "
+    if correction_table is None:
+        correction_table = get_correction_table()
     d = estimate_degradation(
         smap.wavelength,
         smap.date,
         correction_table=correction_table,
         calibration_version=calibration_version,
     )
-    return smap / d
+    corrected = smap / d
+    # The degradation is the same through either focal-plane filter, but only the effective
+    # area through the thin one is read from the table. A header without WAVE_STR is taken as thin.
+    if not smap.meta.get("wave_str", "").endswith("_THICK"):
+        table = _select_epoch_from_correction_table(
+            smap.wavelength, smap.date, correction_table, calibration_version=calibration_version
+        )
+        corrected.meta["eff_area"] = table["EFF_AREA"][0].to_value("cm2")
+        corrected.meta["eff_ar_v"] = float(table["VER_NUM"][0])
+    _add_history(
+        corrected.meta,
+        f"correct_degradation({supplied}calibration_version={calibration_version}), divided by {d.to_value().item()!r}",
+    )
+    return corrected
 
 
 @u.quantity_input

@@ -1,0 +1,2 @@
+`aiapy.calibrate.estimate_error` now gives pixels with negative counts no shot noise, so their uncertainty is that of a pixel with zero counts.
+Before, it was NaN with a ``RuntimeWarning``, and a level 1 image always has such pixels.

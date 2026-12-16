@@ -1,0 +1,1 @@
+Added a gallery example on preparing a time series of level 1 images and stacking it into an `~ndcube.NDCube` with a time axis.

@@ -1,0 +1,1 @@
+`~aiapy.calibrate.respike` no longer writes the ``COMMENTS`` keyword: the number of pixels it put back is in the ``HISTORY`` line it appends.

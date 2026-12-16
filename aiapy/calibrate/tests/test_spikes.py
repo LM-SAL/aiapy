@@ -10,7 +10,7 @@ import sunpy.map
 from sunpy.map.mapbase import PixelPair
 
 from aiapy.calibrate import fetch_spikes, respike
-from aiapy.tests.helpers import make_aia_map
+from aiapy.tests.helpers import history, make_aia_map
 from aiapy.utils import AIApyUserWarning
 
 
@@ -48,6 +48,9 @@ def test_respike_supplied_spikes(synthetic_map) -> None:
     np.testing.assert_array_equal(synthetic_map.data, 0)
     assert respiked.meta["lvl_num"] == 0.5
     assert respiked.meta["nspikes"] == 0
+    # HISTORY says it, so the COMMENTS keyword of earlier versions is gone
+    assert "comments" not in respiked.meta
+    assert history(respiked).endswith(": respike(spikes=<supplied>), 2 pixels reinserted")
 
 
 @pytest.mark.remote_data
