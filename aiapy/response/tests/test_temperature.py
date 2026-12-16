@@ -6,7 +6,9 @@ import astropy.time
 import astropy.units as u
 from astropy.tests.helper import assert_quantity_allclose
 
+from aiapy.calibrate.utils import get_correction_table
 from aiapy.response import Channel, get_source_spectra, get_temperature_response
+from aiapy.tests.data import get_test_filepath
 
 pytestmark = pytest.mark.remote_data
 
@@ -16,6 +18,12 @@ OBSTIME = astropy.time.Time("2015-01-01T00:00:00", scale="utc")
 @pytest.fixture(scope="module")
 def spectra():
     return get_source_spectra()
+
+
+def test_source_spectra(spectra) -> None:
+    assert spectra.meta["source"] == "aia_V9_fullemiss.genx"
+    assert spectra.meta["chianti_version"] == "9.0.1"
+    assert_quantity_allclose(spectra.density * spectra.temperature, spectra.meta["pressure"])
 
 
 @pytest.mark.parametrize(
@@ -35,13 +43,19 @@ def test_temperature_response(spectra, channel, corrected, expected) -> None:
     temperature, response = get_temperature_response(channel, spectra, obstime, chiantifix=corrected)
     index = [32, 40, 48, 60]
     assert_quantity_allclose(temperature[index], 10 ** np.array([5.6, 6.0, 6.4, 7.0]) * u.K)
-    # TODO: rtol=1e-5 once sunkit-instruments folds on the spectra wavelengths (sunpy/sunkit-instruments#231)
+    # SolarSoft rounds hc to 12398 eV Å and integrates on a different wavelength grid.
     assert_quantity_allclose(response[index], expected * u.Unit("cm5 DN / (pix s)"), rtol=2e-4)
 
 
 def test_chiantifix_requires_eve(spectra) -> None:
     with pytest.raises(ValueError, match="include_eve_correction=True"):
         get_temperature_response(Channel(94 * u.angstrom), spectra, chiantifix=True)
+
+
+def test_chiantifix_requires_thin_filter(spectra) -> None:
+    channel = Channel(94 * u.angstrom, include_eve_correction=True, focal_plane_filter="thick")
+    with pytest.raises(ValueError, match="thin"):
+        get_temperature_response(channel, spectra, chiantifix=True)
 
 
 def test_chiantifix_requires_ssw_spectra(spectra) -> None:
@@ -67,3 +81,23 @@ def test_temperature_response_obstime_array(spectra) -> None:
         assert_quantity_allclose(row, get_temperature_response(channel, spectra, t)[1], rtol=1e-12)
     # Times of any shape
     assert_quantity_allclose(get_temperature_response(channel, spectra, obstime.reshape(2, 1))[1][:, 0], response)
+
+
+@pytest.mark.parametrize("chiantifix", [False, True])
+def test_temperature_response_across_epochs(spectra, chiantifix) -> None:
+    table = get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
+    table = table[table["WAVE_STR"] == "94_THIN"][:2]
+    table["EFF_WVLN"] = [93, 95] * u.angstrom
+    channel = Channel(94 * u.angstrom, include_eve_correction=True, correction_table=table, calibration_version=8)
+    times = table["T_START"]
+    expected = u.Quantity([spectra.temperature_response(channel, obstime=t) for t in times])
+    if chiantifix:
+        # At the start of each epoch the degradation is just the effective area ratio.
+        degradation = table["EFF_AREA"] / table["EFF_AREA"][0]
+        expected += degradation[:, np.newaxis] * spectra.meta["chiantifix"]["94"]
+    _, response = get_temperature_response(channel, spectra, times, chiantifix=chiantifix)
+    assert_quantity_allclose(response, expected)
+    assert_quantity_allclose(
+        get_temperature_response(channel, spectra, times[1], chiantifix=chiantifix)[1], expected[1]
+    )
+    assert channel.include_eve_correction

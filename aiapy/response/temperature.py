@@ -2,15 +2,14 @@
 Temperature response functions for the AIA EUV channels.
 """
 
+from copy import copy
+
 import numpy as np
 from sunkit_instruments.response import SourceSpectra
 
 import astropy.units as u
 from astropy.io import fits
 
-from sunpy.time import parse_time
-
-import aiapy.calibrate
 from aiapy.data._manager import manager
 from aiapy.response.channel import Channel
 
@@ -24,19 +23,17 @@ _EMISSIVITY_SHA256 = "b926fe19f7daabd596f5b42d8997114223ebf7a5f434ba09d086a9f8cf
 
 @manager.require("emissivity_v9", [_EMISSIVITY_URL], _EMISSIVITY_SHA256)
 def get_source_spectra():
-    r"""
-    The emissivity that SolarSoft uses for the AIA temperature responses.
+    """
+    Load the SolarSoft V9 emissivity used for AIA temperature responses.
 
-    This is the summed line and continuum emissivity of ``aia_V9_fullemiss.genx``
-    (CHIANTI 9.0.1, Feldman 1992 extended coronal abundances, ``chianti.ioneq``,
-    constant pressure of :math:`10^{15}` K cm\\ :sup:`-3`, He II 303.786 Å boosted by 20),
-    on a 0.1 Å grid from 1 to 901 Å.
-    ``meta`` records these settings and the ``aia_V9_chiantifix.genx`` correction
-    used by `get_temperature_response`.
+    The first call downloads the line and continuum spectra from
+    ``aia_V9_fullemiss.genx`` (CHIANTI 9.0.1) in FITS format.
 
     Returns
     -------
     `sunkit_instruments.response.SourceSpectra`
+        Emissivity from 1 to 901 Å in 0.1 Å steps. The ``meta`` attribute records
+        the plasma model, abundance and empirical corrections.
     """
     with fits.open(manager.get("emissivity_v9")) as hdul:
         header = hdul[0].header
@@ -61,80 +58,58 @@ def get_source_spectra():
 
 
 def get_temperature_response(channel, spectra, obstime=None, *, chiantifix=False):
-    r"""
-    Temperature response of an AIA EUV channel.
-
-    The response is
-
-    .. math::
-
-        R(T, t) = \left[R_0(T) C_e + R_{fix}(T)\right] C_T(t),
-
-    where :math:`R_0 C_e` folds ``spectra`` with the wavelength response of ``channel``
-    (:math:`C_e` is its EVE correction, 1 unless ``include_eve_correction=True``),
-    :math:`R_{fix}` is the SolarSoft chiantifix and :math:`C_T` is the time-dependent
-    degradation from `aiapy.calibrate.estimate_degradation`.
-    With ``get_source_spectra()`` this is SolarSoft's
-    ``aia_get_response(/temperature, /dn)``, with ``/evenorm`` if the channel has
-    ``include_eve_correction=True`` and ``timedepend_date`` if ``obstime`` is given.
-    The results agree with SolarSoft to about :math:`10^{-4}`.
-
-    The chiantifix is SolarSoft's empirical correction for 94 Å emission missing from
-    CHIANTI; it is zero for the other channels.
-    It raises the warm 94 Å response by up to a factor of 2.7 near log T = 6.2 and
-    lowers it by about a quarter above log T = 6.4.
-    It was derived for CHIANTI 7.1.3 and the EVE-normalized response and has not been
-    updated since, so it is only applied to the SolarSoft emissivity with
-    ``include_eve_correction=True``.
-    Its effect on six-channel DEMs is small, but analyses that use 94 Å on its own
-    depend on it.
+    """
+    Return the temperature grid and response of an AIA EUV channel.
 
     Parameters
     ----------
     channel : `aiapy.response.Channel`
-        An EUV channel.
+        An EUV channel with the desired calibration and filter settings.
     spectra : `sunkit_instruments.response.SourceSpectra`
-        Source spectra, for example from `get_source_spectra`.
+        Emissivity from `get_source_spectra` or custom spectra covering the
+        channel. Supply wavelengths in Å when constructing custom spectra.
     obstime : `~astropy.time.Time`, optional
-        Time or times of the observation.
-        If `None` (the default), no time-dependent degradation is applied.
+        Observation time or array of times. If omitted, no time-dependent
+        degradation is applied and EVE normalization uses the first epoch.
     chiantifix : `bool`, optional
-        If true, add the SolarSoft chiantifix.
+        Apply SolarSoft's empirical 94 Å correction. Requires a thin filter,
+        ``include_eve_correction=True`` and spectra from `get_source_spectra`.
+        The correction is zero for other EUV channels.
 
     Returns
     -------
     temperature : `~astropy.units.Quantity`
+        One-dimensional temperature grid in K.
     response : `~astropy.units.Quantity`
-        In cm5 DN / (pix s). An array ``obstime`` adds a leading time axis.
+        Response in ``cm5 DN / (pix s)``. The last axis corresponds to
+        ``temperature``. Any leading axes match the shape of ``obstime``.
     """
     if not isinstance(channel, Channel):
         msg = f"channel must be an aiapy.response.Channel, not {type(channel).__name__}"
         raise TypeError(msg)
-    if not spectra.wavelength.min() <= channel.channel <= spectra.wavelength.max():
-        # Folding would give a response of zero
-        msg = (
-            f"The spectra cover {spectra.wavelength.min():.0f} to {spectra.wavelength.max():.0f}, "
-            f"which leaves out the {channel.name} Å channel"
-        )
+    lower, upper = spectra.wavelength.min(), spectra.wavelength.max()
+    if not lower <= channel.channel <= upper:
+        msg = f"The spectra cover {lower:.0f} to {upper:.0f}, which leaves out the {channel.name} Å channel"
         raise ValueError(msg)
-    response = spectra.temperature_response(channel)
     if chiantifix:
+        if channel.focal_plane_filter == "thick":
+            msg = "chiantifix requires a thin focal-plane filter"
+            raise ValueError(msg)
         if "chiantifix" not in spectra.meta:
             msg = "chiantifix only applies to the SolarSoft emissivity from get_source_spectra()"
             raise ValueError(msg)
         if not channel.include_eve_correction:
             msg = "chiantifix was derived for the EVE-normalized response; use include_eve_correction=True"
             raise ValueError(msg)
+
+    # Integrate once for all times. The chiantifix scales with degradation alone.
+    base = copy(channel)
+    base.include_eve_correction = False
+    response = spectra.temperature_response(base)
+    if channel.include_eve_correction:
+        response = response * base.eve_correction(obstime)[..., np.newaxis]
+    if chiantifix:
         response = response + spectra.meta["chiantifix"][channel.name]
     if obstime is not None:
-        obstime = parse_time(obstime)
-        degradation = aiapy.calibrate.estimate_degradation(
-            channel.channel,
-            obstime,
-            correction_table=channel._correction_table,
-            calibration_version=channel._calibration_version,
-        )
-        response = degradation[..., np.newaxis] * response
-        if obstime.isscalar:
-            response = response[0]
+        response = response * base.degradation(obstime)[..., np.newaxis]
     return spectra.temperature, response
