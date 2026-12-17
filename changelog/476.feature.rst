@@ -1,0 +1,1 @@
+Added `aiapy.calibrate.desaturate`, which rebuilds the saturated and bloomed pixels of a series of level 1 images from the images taken just before and after.
