@@ -1,5 +1,11 @@
 # Regenerate AIA emissivity spectra
 
+[Roy T. Smart](https://github.com/roytsmart) wrote the original
+[SolarSoft](https://github.com/sun-data/solar-dynamics-observatory/blob/5ca2e093a2820124faf450d39060d613a631cfeb/tools/aia_temperature_response.py)
+and [CHIANTI](https://github.com/sun-data/solar-dynamics-observatory/blob/c8a0291f188ea77434a377d740d5f8bd55942c29/tools/aia_temperature_response_chianti.py)
+temperature response scripts. The aiapy developers maintain these adaptations
+for generating emissivity FITS files.
+
 Run these scripts from the repository root. Both write a new FITS file under
 `build/`. Use `--output PATH` to choose another location. An existing file
 stops the run.

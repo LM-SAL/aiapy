@@ -2,6 +2,9 @@
 Convert SolarSoft V9 emissivities and the empirical correction to FITS.
 """
 
+# Based on tools/aia_temperature_response.py in sun-data/solar-dynamics-observatory.
+__author__ = "Roy T. Smart (@roytsmart)"
+
 import hashlib
 import argparse
 from pathlib import Path

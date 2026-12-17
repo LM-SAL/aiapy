@@ -1,11 +1,13 @@
 """
 Compute AIA emissivity spectra from CHIANTI 11 using Fiasco.
 
-Adapted from sun-data/solar-dynamics-observatory's
-tools/aia_temperature_response_chianti.py by Roy T. Smart and Jacob D. Parker
-(BSD 3-Clause, see licenses/SDO.rst). Retain the spectrum on the SolarSoft
-grid so the same spectra can be folded through different AIA responses.
+Retain the spectrum on the SolarSoft grid so the same spectra can be folded
+through different AIA responses.
 """
+
+# Based on tools/aia_temperature_response_chianti.py in sun-data/solar-dynamics-observatory.
+# Copyright Roy T. Smart and Jacob D. Parker (BSD 3-Clause, see licenses/SDO.rst).
+__author__ = "Roy T. Smart (@roytsmart)"
 
 import os
 import time
