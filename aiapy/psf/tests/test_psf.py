@@ -63,6 +63,12 @@ def test_psf_hofmeister2025_address(channel) -> None:
         assert int(response.headers["Content-Length"]) == 536_875_200
 
 
+@pytest.mark.parametrize("orders", [[], [0]])
+def test_psf_requires_nonzero_order(orders) -> None:
+    with pytest.raises(ValueError, match="at least one nonzero diffraction order"):
+        calculate_psf(171 * u.angstrom, diffraction_orders=orders)
+
+
 def test_psf_invalid_model() -> None:
     with pytest.raises(ValueError, match='model must be "grigis2012" or "hofmeister2025"'):
         calculate_psf(94 * u.angstrom, model="poduval2013")

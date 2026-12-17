@@ -1,1 +1,2 @@
 Fix Richardson-Lucy deconvolution of images with an odd number of rows or columns in `aiapy.psf.deconvolve`.
+`aiapy.psf.calculate_psf` now raises `ValueError` for empty or all-zero diffraction orders in the Grigis model.

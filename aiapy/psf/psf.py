@@ -119,7 +119,7 @@ def calculate_psf(channel: u.angstrom, *, model="grigis2012", use_preflightcore=
 
     where, in practice, one can approximate the summation by simply summing
     over a sufficiently large number of diffraction orders. In this case, we
-    sum from :math:`m=--100` to :math:`m=100`.
+    sum from :math:`m=-100` to :math:`m=100`.
 
     Finally, the composite PSF of the entrance and focal plane filters is
     given by,
@@ -146,8 +146,8 @@ def calculate_psf(channel: u.angstrom, *, model="grigis2012", use_preflightcore=
         If True, use the pre-flight values of the mesh width.
         Only used by the ``"grigis2012"`` model.
     diffraction_orders : array-like, optional
-        The diffraction orders to sum over. If None, the full
-        range from -100 to +100 in steps of 1 will be used.
+        The diffraction orders to sum over, including at least one nonzero order.
+        Defaults to all orders from -100 to +100.
         Only used by the ``"grigis2012"`` model.
 
     Returns
@@ -166,8 +166,14 @@ def calculate_psf(channel: u.angstrom, *, model="grigis2012", use_preflightcore=
     if model != "grigis2012":
         msg = f'model must be "grigis2012" or "hofmeister2025", not {model!r}'
         raise ValueError(msg)
+    if diffraction_orders is None:
+        diffraction_orders = np.arange(-100, 101)
+    else:
+        diffraction_orders = np.asarray(diffraction_orders)
+        if not np.any(diffraction_orders):
+            msg = "Specify at least one nonzero diffraction order."
+            raise ValueError(msg)
     mesh_info = filter_mesh_parameters(use_preflightcore=use_preflightcore)[channel]
-    diffraction_orders = np.arange(-100, 101, 1) if diffraction_orders is None else np.asarray(diffraction_orders)
     psf_entrance = _psf(mesh_info, mesh_info["angle_arm"], diffraction_orders, focal_plane=False)
     psf_focal_plane = _psf(mesh_info, u.Quantity([45.0, -45.0], "deg"), diffraction_orders, focal_plane=True)
     # Composite PSF of entrance and focal plane PSFs
