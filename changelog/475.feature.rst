@@ -1,0 +1,2 @@
+Use ``model="hofmeister2025"`` in `aiapy.psf.calculate_psf` and ``method="bid"`` in `aiapy.psf.deconvolve` to correct for light scattered out of the field of view.
+The default point spread function and Richardson-Lucy algorithm are unchanged.
