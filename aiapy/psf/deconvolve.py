@@ -19,11 +19,11 @@ __all__ = ["deconvolve"]
 @_jit_over_iterations
 def _rl_deconvolve(img, psf_fft, psf_conj, *, iterations: int):
     def body(_, current):
-        est = np.fft.irfft2(np.fft.rfft2(current) * psf_fft)
+        est = np.fft.irfft2(np.fft.rfft2(current) * psf_fft, s=img.shape)
         # Where the estimate is zero (e.g. an all-zero image) use a zero ratio rather than 0/0,
         # whose NaN the next FFT would spread to every pixel
         ratio = img / np.where(est == 0, np.inf, est)
-        update = np.fft.irfft2(np.fft.rfft2(ratio) * psf_conj)
+        update = np.fft.irfft2(np.fft.rfft2(ratio) * psf_conj, s=img.shape)
         return current * update
 
     return lax.fori_loop(0, iterations, body, img)
@@ -142,7 +142,7 @@ def deconvolve(
                 stacklevel=2,
             )
         # Center PSF at pixel (0,0)
-        psf = np.fft.fftshift(psf)
+        psf = np.fft.ifftshift(psf)
         # Convolution requires FFT of the PSF
         psf = np.fft.rfft2(psf)
         psf_conj = np.conj(psf)
