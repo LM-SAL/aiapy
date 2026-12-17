@@ -10,7 +10,7 @@ import astropy.units as u
 from astropy.io import fits
 
 from aiapy.data._manager import manager
-from aiapy.psf import jit, lax, np
+from aiapy.psf import fori_loop, jit, np
 from aiapy.psf.utils import filter_mesh_parameters
 from aiapy.utils import EUV_CHANNELS, detector_dimensions
 from aiapy.utils.decorators import validate_channel
@@ -198,9 +198,9 @@ def _calculate_mesh_spikes(x, y, dxs, dys, orders, width, mesh_ratio, cx0, cy0):
             gy = np.exp(-width * (y - (cy0 + dy * m)) ** 2)
             return inner + i0 * (gy[:, None] * gx[None, :])
 
-        return lax.fori_loop(0, dxs.shape[0], angle_body, acc)
+        return fori_loop(0, dxs.shape[0], angle_body, acc)
 
-    return lax.fori_loop(0, orders.shape[0], order_body, psf0)
+    return fori_loop(0, orders.shape[0], order_body, psf0)
 
 
 def _psf(meshinfo, angles, diffraction_orders, *, focal_plane=False):
@@ -222,8 +222,7 @@ def _psf(meshinfo, angles, diffraction_orders, *, focal_plane=False):
     ang = np.asarray(angles.to_value(u.rad))
     dxs = spacing * np.cos(ang)
     dys = spacing * np.sin(ang)
-    orders = np.asarray(diffraction_orders)
-    psf_spikes = _calculate_mesh_spikes(x, y, dxs, dys, orders, width, mesh_ratio, cx0, cy0)
+    psf_spikes = _calculate_mesh_spikes(x, y, dxs, dys, diffraction_orders, width, mesh_ratio, cx0, cy0)
     # Gaussian core
     psf_core = np.exp(-width * (x - cx0) ** 2)[:, None] * np.exp(-width * (y - cy0) ** 2)[None, :]
     psf_spikes = psf_spikes / psf_spikes.sum()

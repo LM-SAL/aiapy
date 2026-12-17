@@ -8,7 +8,7 @@ from math import ceil
 
 from numpy import asarray
 
-from aiapy.psf import _jit_over_iterations, lax, np
+from aiapy.psf import _jit_over_iterations, fori_loop, np
 from aiapy.psf.psf import calculate_psf
 from aiapy.utils import AIApyUserWarning
 from aiapy.utils.utils import _add_history
@@ -26,7 +26,7 @@ def _rl_deconvolve(img, psf_fft, psf_conj, *, iterations: int):
         update = np.fft.irfft2(np.fft.rfft2(ratio) * psf_conj, s=img.shape)
         return current * update
 
-    return lax.fori_loop(0, iterations, body, img)
+    return fori_loop(0, iterations, body, img)
 
 
 @_jit_over_iterations
@@ -36,7 +36,7 @@ def _bid_deconvolve(img, psf_fft, observed, floor, *, iterations: int):
         # Keep missing pixels and the padding at zero throughout the iteration.
         return np.maximum(current - np.where(observed, est - img, 0), floor)
 
-    return lax.fori_loop(0, iterations, body, img)
+    return fori_loop(0, iterations, body, img)
 
 
 def _bid(img, psf, mask, *, iterations, clip_negative):
@@ -125,35 +125,32 @@ def deconvolve(
     if method == "bid":
         img_decon = _bid(smap.data, psf, smap.mask, iterations=iterations, clip_negative=clip_negative)
     else:
-        # We need to promote to float64 for JAX only
-        img = smap.data.astype(np.float64) if np.__name__ == "jax.numpy" else smap.data
+        img = smap.data
         if psf.shape != img.shape:
             msg = (
                 f"The PSF must have the shape of the image, {img.shape}, not {psf.shape}. "
                 'Only method="bid" takes a PSF of twice that shape, as the "hofmeister2025" one is.'
             )
             raise ValueError(msg)
+        # JAX requires the estimate to keep the same dtype throughout the loop.
+        if np.__name__ == "jax.numpy":
+            img = np.asarray(img, dtype=np.float64)
         if clip_negative:
             img = np.where(img < 0, 0, img)
-        if np.any(img < 0):
+        elif np.any(img < 0):
             warnings.warn(
                 "Image contains negative intensity values. Consider setting clip_negative to True",
                 AIApyUserWarning,
                 stacklevel=2,
             )
-        # Center PSF at pixel (0,0)
-        psf = np.fft.ifftshift(psf)
-        # Convolution requires FFT of the PSF
-        psf = np.fft.rfft2(psf)
-        psf_conj = np.conj(psf)
-        img_decon = _rl_deconvolve(img, psf, psf_conj, iterations=iterations)
+        psf_fft = np.fft.rfft2(np.fft.ifftshift(psf))
+        img_decon = _rl_deconvolve(img, psf_fft, np.conj(psf_fft), iterations=iterations)
     new_meta = copy.deepcopy(smap.meta)
     _add_history(
         new_meta,
         f"deconvolve({supplied}iterations={iterations}, clip_negative={clip_negative}, method={method!r})",
     )
     return smap._new_instance(
-        # Always convert back to numpy array
         asarray(img_decon),
         new_meta,
         plot_settings=copy.deepcopy(smap.plot_settings),
