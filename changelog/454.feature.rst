@@ -1,0 +1,1 @@
+Added `aiapy.calibrate.estimate_light_leak` and `aiapy.calibrate.correct_light_leak` to estimate and subtract the visible light that leaks into the 94 Å channel, from a versioned table of the leak that `aiapy.calibrate.utils.get_light_leak_table` downloads.
