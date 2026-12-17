@@ -81,8 +81,8 @@ def calculate_psf(channel: u.angstrom, *, model="grigis2012", use_preflightcore=
 
     .. note::
 
-        If the jax package is installed it will be used to accelerate the computation.
-        jax can use CPUs or GPUs. See their `documentation for instructions <https://docs.jax.dev/en/latest/installation.html>`__.
+        JAX can accelerate the ``"grigis2012"`` calculation on a CPU or GPU.
+        See :ref:`psf-jax-device`.
 
     The point spread function (PSF) can be modeled as a 2D Gaussian function
     of the radial distance :math:`r` from the center,

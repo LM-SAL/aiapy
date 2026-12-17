@@ -85,8 +85,7 @@ def deconvolve(
 
     .. note::
 
-        If the jax package is installed it will be used to accelerate the computation.
-        jax can use CPUs or GPUs, `see their documentation for instructions <https://docs.jax.dev/en/latest/installation.html>`__.
+        JAX can accelerate both methods on a CPU or GPU. See :ref:`psf-jax-device`.
         For more information on PSF deconvolution on a GPU, see :cite:t:`cheung2015`.
 
     Parameters
