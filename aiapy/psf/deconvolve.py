@@ -18,11 +18,11 @@ __all__ = ["deconvolve"]
 @_jit_over_iterations
 def _rl_deconvolve(img, psf_fft, psf_conj, *, iterations: int):
     def body(_, current):
-        est = np.fft.irfft2(np.fft.rfft2(current) * psf_fft)
+        est = np.fft.irfft2(np.fft.rfft2(current) * psf_fft, s=img.shape)
         # Where the estimate is zero (e.g. an all-zero image) use a zero ratio rather than 0/0,
         # whose NaN the next FFT would spread to every pixel
         ratio = img / np.where(est == 0, np.inf, est)
-        update = np.fft.irfft2(np.fft.rfft2(ratio) * psf_conj)
+        update = np.fft.irfft2(np.fft.rfft2(ratio) * psf_conj, s=img.shape)
         return current * update
 
     return lax.fori_loop(0, iterations, body, img)
@@ -52,7 +52,7 @@ def deconvolve(
     smap : `~sunpy.map.Map`
         An AIA image.
     psf : array-like, optional
-        The point spread function.
+        The point spread function, centered at pixel ``[ny // 2, nx // 2]`` for shape ``(ny, nx)``.
         Defaults to `None` and it will be calculated with `aiapy.psf.calculate_psf`.
     iterations : `int`, optional
         Number of iterations in the Richardson-Lucy algorithm, defaults to 25.
@@ -63,7 +63,8 @@ def deconvolve(
         iteration multiplies the current estimate. The SSW routine
         ``aia_deconvolve_richardsonlucy`` does not clip; it keeps negative pixels
         and returns the absolute value of the result, so the two differ at and
-        near negative pixels. For non-negative images they agree to numerical precision.
+        near negative pixels. For non-negative images with even dimensions and
+        a normalized PSF they agree to numerical precision.
 
     Returns
     -------
@@ -89,7 +90,7 @@ def deconvolve(
     if psf is None:
         psf = calculate_psf(smap.wavelength)
     # Center PSF at pixel (0,0)
-    psf = np.fft.fftshift(psf)
+    psf = np.fft.ifftshift(psf)
     # Convolution requires FFT of the PSF
     psf = np.fft.rfft2(psf)
     psf_conj = np.conj(psf)
