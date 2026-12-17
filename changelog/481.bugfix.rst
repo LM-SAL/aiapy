@@ -1,0 +1,2 @@
+`aiapy.psf.deconvolve` now preserves the size and alignment of images with an odd number of rows or columns.
+`aiapy.psf.calculate_psf` now raises `ValueError` for empty or all-zero diffraction orders.
