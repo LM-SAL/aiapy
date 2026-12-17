@@ -1,3 +1,7 @@
+import asyncio
+from threading import Barrier
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 import pytest
 from sunkit_instruments.response import SourceSpectra
@@ -6,7 +10,13 @@ import astropy.time
 import astropy.units as u
 from astropy.tests.helper import assert_quantity_allclose
 
+from sunpy.data.data_manager.cache import Cache
+from sunpy.data.data_manager.storage import InMemStorage
+from sunpy.util.parfive_helpers import Downloader
+
+import aiapy.response.temperature as temperature_module
 from aiapy.calibrate.utils import get_correction_table
+from aiapy.data._manager import AIAParfiveDownloader, manager
 from aiapy.response import Channel, get_source_spectra, get_temperature_response
 from aiapy.tests.data import get_test_filepath
 from aiapy.utils import AIApyUserWarning
@@ -30,6 +40,27 @@ def test_source_spectra(spectra) -> None:
     assert spectra.meta["source"] == "aia_V9_fullemiss.genx"
     assert spectra.meta["chianti_version"] == "9.0.1"
     assert_quantity_allclose(spectra.density * spectra.temperature, spectra.meta["pressure"])
+
+
+def test_concurrent_first_load(monkeypatch, tmp_path) -> None:
+    # Hold both calls at source selection so neither can finish the first lookup early.
+    ready = Barrier(2, timeout=10)
+
+    class Sources(dict):
+        def __getitem__(self, source) -> object:
+            ready.wait()
+            return super().__getitem__(source)
+
+    monkeypatch.setattr(temperature_module, "_EMISSIVITY_FILES", Sources(temperature_module._EMISSIVITY_FILES))
+    monkeypatch.setattr(manager, "_file_cache", {})
+    monkeypatch.setattr(manager, "_cache", Cache(AIAParfiveDownloader(), InMemStorage(), tmp_path))
+    # Close the worker's event loop without installing parfive's main-thread signal handlers.
+    monkeypatch.setattr(Downloader, "download", lambda self: asyncio.run(self.run_download()))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = pool.map(get_source_spectra, ["chianti11", "chianti11"])
+    assert len(list(tmp_path.glob("*.fits"))) == 1
+    assert first.meta["chianti_version"] == second.meta["chianti_version"] == "11.0.2"
+    assert_quantity_allclose(first.data, second.data)
 
 
 @pytest.mark.parametrize(
