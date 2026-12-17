@@ -4,7 +4,7 @@ import pytest
 import sunpy.map
 
 import aiapy.psf
-from aiapy.tests.helpers import history
+from aiapy.tests.helpers import history, make_aia_map
 from aiapy.utils import AIApyUserWarning
 
 
@@ -15,12 +15,14 @@ def test_deconvolve(aia_171_map) -> None:
     assert map_decon.data.shape == aia_171_map.data.shape
 
 
-def test_deconvolve_delta_psf(aia_171_positive_map) -> None:
+@pytest.mark.parametrize(("ny", "nx"), [(128, 128), (127, 128), (128, 127)])
+def test_deconvolve_delta_psf(aia_171_positive_map, ny, nx) -> None:
     # A delta-function PSF centered like calculate_psf leaves the image unchanged
-    psf = np.zeros(aia_171_positive_map.data.shape)
-    psf[64, 64] = 1
-    map_decon = aiapy.psf.deconvolve(aia_171_positive_map, psf=psf, iterations=5)
-    np.testing.assert_allclose(map_decon.data, aia_171_positive_map.data, rtol=1e-10)
+    smap = make_aia_map(aia_171_positive_map.data[:ny, :nx])
+    psf = np.zeros((ny, nx))
+    psf[ny // 2, nx // 2] = 1
+    map_decon = aiapy.psf.deconvolve(smap, psf=psf, iterations=5)
+    np.testing.assert_allclose(map_decon.data, smap.data, rtol=1e-10)
     assert history(map_decon).endswith(": deconvolve(psf=<supplied>, iterations=5, clip_negative=True)")
 
 
