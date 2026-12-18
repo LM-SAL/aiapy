@@ -1,3 +1,5 @@
+from unittest.mock import Mock
+
 import numpy as np
 import pytest
 
@@ -6,7 +8,7 @@ from astropy.table import QTable
 from astropy.tests.helper import assert_quantity_allclose
 
 from aiapy.calibrate import correct_degradation, estimate_degradation, update_effective_area, update_pointing
-from aiapy.calibrate.utils import get_correction_table
+from aiapy.calibrate.utils import _select_epoch_from_correction_table, get_correction_table
 from aiapy.tests.data import get_test_filepath
 from aiapy.tests.helpers import history, make_aia_map
 from aiapy.utils.exceptions import AIApyUserWarning
@@ -159,6 +161,16 @@ def test_update_effective_area(aia_171_test_map) -> None:
     assert corrected.meta["eff_area"] == 3.46641
     assert corrected.meta["eff_ar_v"] == 8
     assert updated.meta["eff_area"] != 3.46641
+
+
+@pytest.mark.parametrize("operation", [correct_degradation, update_effective_area])
+def test_map_calibration_selects_epochs_once(aia_171_test_map, monkeypatch, operation) -> None:
+    table = get_correction_table(get_test_filepath("aia_V8_20171210_050627_response_table.txt"))
+    select = Mock(wraps=_select_epoch_from_correction_table)
+    monkeypatch.setattr("aiapy.calibrate.prep._select_epoch_from_correction_table", select)
+    monkeypatch.setattr("aiapy.calibrate.meta._select_epoch_from_correction_table", select)
+    operation(aia_171_test_map, correction_table=table, calibration_version=8)
+    select.assert_called_once()
 
 
 def test_effective_area_without_correction_table(aia_171_test_map, monkeypatch) -> None:

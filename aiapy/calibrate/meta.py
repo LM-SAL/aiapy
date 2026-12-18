@@ -9,7 +9,7 @@ import numpy as np
 
 import astropy.units as u
 
-from aiapy.calibrate.prep import estimate_degradation
+from aiapy.calibrate.prep import _degradation_from_epochs
 from aiapy.calibrate.utils import (
     LATEST_CORRECTION_VERSION,
     _select_epoch_from_correction_table,
@@ -74,14 +74,11 @@ def update_effective_area(smap, *, correction_table=None, calibration_version=LA
     supplied = "" if correction_table is None else "correction_table=<supplied>, "
     if correction_table is None:
         correction_table = get_correction_table()
-    table = _select_epoch_from_correction_table(
-        smap.wavelength, smap.date, correction_table, calibration_version=calibration_version
-    )
-    degradation = estimate_degradation(
-        smap.wavelength, smap.date, correction_table=correction_table, calibration_version=calibration_version
-    )
+    obstime = smap.date
+    table = _select_epoch_from_correction_table(smap.wavelength, obstime, correction_table, calibration_version)
+    degradation = _degradation_from_epochs(obstime, table)
     new_meta = copy.deepcopy(smap.meta)
-    new_meta["eff_area"] = (table["EFF_AREA"][0] * degradation[0]).to_value("cm2")
+    new_meta["eff_area"] = (table["EFF_AREA"][0] * degradation).to_value("cm2")
     # Read from the table, as 4500 Å uses version 3 whichever later version is asked for
     new_meta["eff_ar_v"] = float(table["VER_NUM"][0])
     _add_history(new_meta, f"update_effective_area({supplied}calibration_version={calibration_version})")

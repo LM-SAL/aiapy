@@ -197,19 +197,13 @@ def correct_degradation(smap, *, correction_table=None, calibration_version=LATE
     supplied = "" if correction_table is None else "correction_table=<supplied>, "
     if correction_table is None:
         correction_table = get_correction_table()
-    d = estimate_degradation(
-        smap.wavelength,
-        smap.date,
-        correction_table=correction_table,
-        calibration_version=calibration_version,
-    )
+    obstime = smap.date
+    table = _select_epoch_from_correction_table(smap.wavelength, obstime, correction_table, calibration_version)
+    d = _degradation_from_epochs(obstime, table)
     corrected = smap / d
     # The degradation is the same through either focal-plane filter, but only the effective
     # area through the thin one is read from the table. A header without WAVE_STR is taken as thin.
     if not smap.meta.get("wave_str", "").endswith("_THICK"):
-        table = _select_epoch_from_correction_table(
-            smap.wavelength, smap.date, correction_table, calibration_version=calibration_version
-        )
         corrected.meta["eff_area"] = table["EFF_AREA"][0].to_value("cm2")
         corrected.meta["eff_ar_v"] = float(table["VER_NUM"][0])
     _add_history(
