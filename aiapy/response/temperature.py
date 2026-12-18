@@ -169,10 +169,11 @@ def get_temperature_response(channel, spectra, obstime=None, *, chiantifix=False
 
     # Integrate once for all times. The chiantifix scales with degradation alone.
     response = spectra.temperature_response(channel)
+    eve, degradation = channel._correction_factors(obstime, include_eve=include_eve)
     if include_eve:
-        response = response * channel.eve_correction(obstime)[..., np.newaxis]
+        response = response * eve[..., np.newaxis]
     if chiantifix:
         response = response + spectra.meta["chiantifix"][channel.name]
     if obstime is not None:
-        response = response * channel.degradation(obstime)[..., np.newaxis]
+        response = response * degradation[..., np.newaxis]
     return spectra.temperature, response

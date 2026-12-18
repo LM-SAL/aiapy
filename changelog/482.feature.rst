@@ -1,0 +1,1 @@
+Calculating AIA degradation, wavelength responses and temperature responses is now faster for arrays of observation times.

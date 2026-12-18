@@ -140,14 +140,13 @@ def _select_epoch_from_correction_table(
     channel: u.angstrom, obstime, correction_table, calibration_version=LATEST_CORRECTION_VERSION
 ):
     """
-    Return correction table with only the first epoch and the epoch in which
-    ``obstime`` falls and for only one given calibration version.
+    Return the first calibration epoch followed by one row per observation time.
 
     Parameters
     ----------
     channel : `~astropy.units.Quantity`
     obstime : `~astropy.time.Time` or `None`
-        If `None`, the first epoch.
+        Observation times in flattened order. If `None`, use the first epoch.
     correction_table : `~astropy.table.QTable`
     calibration_version : `int`
         The version of the correction table to use.
@@ -169,23 +168,19 @@ def _select_epoch_from_correction_table(
         raise ValueError(
             msg,
         )
-    # Select the epoch for the given observation time
-    if obstime is None:
-        obstime = table["T_START"].min()
-    obstime_in_epoch = np.logical_and(obstime >= table["T_START"], obstime < table["T_STOP"])
-    if not obstime_in_epoch.any():
-        msg = f"No valid calibration epoch for {obstime}"
-        raise ValueError(msg)
-    # NOTE: In some cases, there may be multiple entries for a single epoch. We want to
-    # use the most up-to-date one.
-    i_epoch = np.where(obstime_in_epoch)[0]
-    if i_epoch.shape[0] > 1:
-        log.debug(
-            f"Multiple valid epochs for {obstime}. Using the most recent one",
-        )
-    # Create new table with only first and obstime epochs, the newest record of each
-    i_first = np.where(table["T_START"] == table["T_START"].min())[0]
-    return QTable(table[[i_first[-1], i_epoch[-1]]])
+    # The last matching row is the newest record, including for the first epoch.
+    first = table["T_START"].min()
+    indices = [np.flatnonzero(table["T_START"] == first)[-1]]
+    times = (first,) if obstime is None else obstime.ravel()
+    for t in times:
+        matches = np.flatnonzero((t >= table["T_START"]) & (t < table["T_STOP"]))
+        if not matches.size:
+            msg = f"No valid calibration epoch for {t}"
+            raise ValueError(msg)
+        if matches.size > 1:
+            log.debug(f"Multiple valid epochs for {t}. Using the most recent one")
+        indices.append(matches[-1])
+    return QTable(table[indices])
 
 
 def _download_pointing_table(directory=_download_dir):
