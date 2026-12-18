@@ -283,18 +283,15 @@ def estimate_degradation(
         correction_table = get_correction_table()
     if obstime.shape == ():
         obstime = obstime.reshape((1,))
-    ratio = np.zeros(obstime.size)
-    poly = np.zeros(obstime.size)
-    for idx, t in enumerate(obstime.ravel()):
-        table = _select_epoch_from_correction_table(
-            channel, t, correction_table, calibration_version=calibration_version
-        )
-        # Time difference between obstime and start of epoch
-        dt = (t - table["T_START"][-1]).to(u.day).value
-        # Correction to most recent epoch
-        ratio[idx] = table["EFF_AREA"][-1] / table["EFF_AREA"][0]
-        # Polynomial correction to interpolate within epoch
-        poly[idx] = table["EFFA_P1"][-1] * dt + table["EFFA_P2"][-1] * dt**2 + table["EFFA_P3"][-1] * dt**3 + 1.0
+    table = _select_epoch_from_correction_table(channel, obstime, correction_table, calibration_version)
+    return _degradation_from_epochs(obstime, table)
+
+
+def _degradation_from_epochs(obstime, table):
+    epochs = table[1:]
+    dt = (obstime.ravel() - epochs["T_START"]).to_value(u.day)
+    ratio = epochs["EFF_AREA"] / table["EFF_AREA"][0]
+    poly = epochs["EFFA_P1"] * dt + epochs["EFFA_P2"] * dt**2 + epochs["EFFA_P3"] * dt**3 + 1.0
     return u.Quantity((poly * ratio).reshape(obstime.shape))
 
 

@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import numpy as np
 import pytest
 
@@ -6,8 +8,7 @@ import astropy.units as u
 from astropy.table import vstack
 from astropy.tests.helper import assert_quantity_allclose
 
-from aiapy.calibrate import estimate_degradation
-from aiapy.calibrate.utils import get_correction_table
+from aiapy.calibrate.utils import _select_epoch_from_correction_table, get_correction_table
 from aiapy.response import Channel, get_wavelength_response
 from aiapy.tests.data import get_test_filepath
 
@@ -212,7 +213,7 @@ def test_correction_table_replaced_during_load(two_epoch_channel, monkeypatch) -
     assert_quantity_allclose(channel.eve_correction(), 2 * expected)
 
 
-def test_degradation_uses_one_calibration(two_epoch_channel, monkeypatch) -> None:
+def test_degradation_uses_one_calibration(two_epoch_channel) -> None:
     channel = two_epoch_channel
     channel.include_eve_correction = True
     times = channel.correction_table["T_START"]
@@ -224,12 +225,13 @@ def test_degradation_uses_one_calibration(two_epoch_channel, monkeypatch) -> Non
     expected = channel.degradation(times)
 
     def change_version(*args, **kwargs):
-        result = estimate_degradation(*args, **kwargs)
+        result = _select_epoch_from_correction_table(*args, **kwargs)
         channel.calibration_version = 10
         return result
 
-    monkeypatch.setattr("aiapy.calibrate.estimate_degradation", change_version)
-    assert_quantity_allclose(channel.degradation(times), expected)
+    with patch("aiapy.response.channel._select_epoch_from_correction_table", side_effect=change_version) as select:
+        assert_quantity_allclose(channel.degradation(times), expected)
+        select.assert_called_once()
     assert_quantity_allclose(channel.degradation(times), 2 * expected)
 
 

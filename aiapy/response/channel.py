@@ -16,8 +16,8 @@ from sunpy.io.special import read_genx
 from sunpy.time import parse_time
 from sunpy.util.metadata import MetaDict
 
-import aiapy.calibrate
 from aiapy import _SSW_MIRRORS
+from aiapy.calibrate.prep import _degradation_from_epochs
 from aiapy.calibrate.utils import LATEST_CORRECTION_VERSION, _select_epoch_from_correction_table, get_correction_table
 from aiapy.data._manager import manager
 from aiapy.utils import FUV_CHANNELS, telescope_number
@@ -361,26 +361,20 @@ class Channel(AbstractChannel):
         """
         if obstime is not None:
             obstime = parse_time(obstime)
-        return self._eve_correction(obstime, self._calibration_version, self._correction_table)
+        shape = () if obstime is None else obstime.shape
+        return self._eve_correction(self._epochs(obstime)).reshape(shape)
 
-    def _eve_correction(self, obstime, calibration_version, correction_table):
-        if obstime is None:
-            times, shape = (None,), ()
-        else:
-            times, shape = obstime.ravel(), obstime.shape
+    def _epochs(self, obstime):
+        version = self._calibration_version
+        return _select_epoch_from_correction_table(self.channel, obstime, self._correction_table, version)
+
+    def _eve_correction(self, table):
         # SolarSoft calibrates both filters against the thin effective area.
         thin = self
         if self.focal_plane_filter == "thick":
             thin = type(self)(self.channel, instrument_file=self._instrument_data)
-        wavelength = thin.wavelength
-        area = thin._pristine_effective_area
-        factors = []
-        for t in times:
-            table = _select_epoch_from_correction_table(
-                self.channel, t, correction_table, calibration_version=calibration_version
-            )
-            factors.append(table["EFF_AREA"][0] / np.interp(table["EFF_WVLN"][-1], wavelength, area))
-        return u.Quantity(factors).reshape(shape)
+        area = np.interp(table["EFF_WVLN"][1:], thin.wavelength, thin._pristine_effective_area)
+        return table["EFF_AREA"][0] / area
 
     @u.quantity_input
     def degradation(self, obstime=None) -> u.dimensionless_unscaled:
@@ -415,19 +409,18 @@ class Channel(AbstractChannel):
         --------
         aiapy.calibrate.estimate_degradation
         """
+        eve, degradation = self._correction_factors(obstime, include_eve=self.include_eve_correction)
+        return degradation * eve
+
+    def _correction_factors(self, obstime, *, include_eve):
+        # The temperature response applies chiantifix between these two factors.
         if obstime is None:
-            return self.eve_correction() if self.include_eve_correction else u.Quantity(1.0)
+            eve = self.eve_correction() if include_eve else u.Quantity(1.0)
+            return eve, u.Quantity(1.0)
         obstime = parse_time(obstime)
-        # Both factors must use the same calibration, even if the channel is reconfigured.
-        include_eve = self.include_eve_correction
-        version = self._calibration_version
-        table = self._correction_table
-        degradation = aiapy.calibrate.estimate_degradation(
-            self.channel, obstime, correction_table=table, calibration_version=version
-        ).reshape(obstime.shape)
-        if include_eve:
-            degradation = degradation * self._eve_correction(obstime, version, table)
-        return degradation
+        table = self._epochs(obstime)
+        eve = self._eve_correction(table).reshape(obstime.shape) if include_eve else u.Quantity(1.0)
+        return eve, _degradation_from_epochs(obstime, table)
 
     @property
     @u.quantity_input
