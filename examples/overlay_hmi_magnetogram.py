@@ -107,7 +107,7 @@ ax.set_title("HMI magnetogram contours on AIA 171 Å")
 # other. Here we compare the median 171 Å intensity where the field is
 # stronger than 500 G with the median in the rest of the region.
 
-strong_field = np.abs(hmi_region.data) > 500
-print(np.median(aia_region.data[strong_field]), np.median(aia_region.data[~strong_field]))
+field_strength = np.abs(hmi_region.data)
+print(np.median(aia_region.data[field_strength > 500]), np.median(aia_region.data[field_strength <= 500]))
 
 plt.show()
