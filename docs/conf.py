@@ -149,6 +149,7 @@ intersphinx_timeout = 30  # seconds per reply; the default waits forever
 # Example configuration for intersphinx: refer to the Python standard library.
 intersphinx_mapping = {
     "astropy": ("https://docs.astropy.org/en/stable/", None),
+    "demregpy": ("https://demregpy.readthedocs.io/en/stable/", None),
     "drms": ("https://docs.sunpy.org/projects/drms/en/stable/", None),
     "matplotlib": ("https://matplotlib.org/stable", None),
     "ndcube": ("https://docs.sunpy.org/projects/ndcube/en/stable/", None),

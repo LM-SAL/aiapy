@@ -8,10 +8,10 @@ for a differential emission measure (DEM) inversion, and how to pass them to
 a solver.
 
 aiapy does not solve for the DEM itself. Here we use
-`demregpy <https://github.com/alasdairwilson/demregpy>`__, the regularized
-inversion of :cite:t:`hannah2012`. Any solver that takes images, their
-uncertainties and the temperature responses of the channels can take its
-place.
+`demregpy <https://demregpy.readthedocs.io/en/stable/>`__ :cite:p:`demregpy`,
+which implements the regularized inversion of :cite:t:`hannah2012`. Any solver
+that takes images, their uncertainties and the temperature responses of the
+channels can take its place.
 
 This example needs sunpy 8.1 or later, which lets maps go in an
 `ndcube.NDCollection`.
@@ -113,8 +113,8 @@ for aia_map in region.values():
     responses.append(response)
 
 ###############################################################################
-# ``demregpy`` takes arrays with the channel as the last axis, so we stack the
-# six count rates, uncertainties and responses.
+# `demregpy.dn2dem` takes arrays with the channel as the last axis, so we stack
+# the six count rates, uncertainties and responses.
 
 count_rates = np.stack(count_rates, axis=-1).to_value("DN / (pix s)")
 errors = np.stack(errors, axis=-1).to_value("DN / (pix s)")
