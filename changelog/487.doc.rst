@@ -1,0 +1,1 @@
+Add a ``CITATION.cff`` file, so that GitHub shows how to cite aiapy and Zenodo lists the contributors by name.
