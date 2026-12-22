@@ -1,0 +1,104 @@
+cff-version: 1.2.0
+message: If you use aiapy in your work, please cite the aiapy paper (https://doi.org/10.21105/joss.02801) and the Zenodo record of the version you used.
+title: aiapy
+type: software
+authors:
+  - given-names: Will
+    family-names: Barnes
+    orcid: https://orcid.org/0000-0001-9642-6089
+  - given-names: Nabil
+    family-names: Freij
+  - given-names: Mark
+    family-names: Cheung
+    orcid: https://orcid.org/0000-0003-2110-9753
+  - given-names: Laura
+    family-names: Hayes
+  - given-names: Stuart
+    family-names: Mumford
+    orcid: https://orcid.org/0000-0003-4217-4642
+  - given-names: David
+    family-names: Stansby
+    orcid: https://orcid.org/0000-0002-1365-1908
+  - given-names: Georgios
+    family-names: Chintzoglou
+    orcid: https://orcid.org/0000-0002-1253-8882
+  - given-names: Paul
+    family-names: Wright
+    orcid: https://orcid.org/0000-0001-9021-611X
+  - given-names: Albert Y.
+    family-names: Shih
+    orcid: https://orcid.org/0000-0001-6874-2594
+  - alias: Hellseher
+  - given-names: Manan
+    family-names: Kocher
+  - given-names: Marcus
+    family-names: Hughes
+  - given-names: Nina
+    family-names: Shirman
+    orcid: https://orcid.org/0000-0001-7136-8628
+  - given-names: Monica
+    family-names: Bobra
+    orcid: https://orcid.org/0000-0002-5662-9604
+  - given-names: Nicholas
+    family-names: Padmanabhan
+    orcid: https://orcid.org/0000-0001-8067-6788
+  - given-names: Roy
+    family-names: Smart
+  - given-names: William
+    family-names: Fawcett
+  - given-names: Paul
+    family-names: Boerner
+    orcid: https://orcid.org/0000-0002-4490-9860
+  - given-names: Drew
+    family-names: Leonard
+    orcid: https://orcid.org/0000-0001-5270-7487
+license: BSD-3-Clause
+repository-code: https://github.com/LM-SAL/aiapy
+url: https://aiapy.readthedocs.io/en/stable/
+doi: 10.5281/zenodo.10064346
+preferred-citation:
+  type: article
+  title: "aiapy: A Python Package for Analyzing Solar EUV Image Data from AIA"
+  authors:
+    - given-names: Will T.
+      family-names: Barnes
+      orcid: https://orcid.org/0000-0001-9642-6089
+    - given-names: Mark C. M.
+      family-names: Cheung
+      orcid: https://orcid.org/0000-0003-2110-9753
+    - given-names: Monica G.
+      family-names: Bobra
+      orcid: https://orcid.org/0000-0002-5662-9604
+    - given-names: Paul F.
+      family-names: Boerner
+      orcid: https://orcid.org/0000-0002-4490-9860
+    - given-names: Georgios
+      family-names: Chintzoglou
+      orcid: https://orcid.org/0000-0002-1253-8882
+    - given-names: Drew
+      family-names: Leonard
+      orcid: https://orcid.org/0000-0001-5270-7487
+    - given-names: Stuart J.
+      family-names: Mumford
+      orcid: https://orcid.org/0000-0003-4217-4642
+    - given-names: Nicholas
+      family-names: Padmanabhan
+      orcid: https://orcid.org/0000-0001-8067-6788
+    - given-names: Albert Y.
+      family-names: Shih
+      orcid: https://orcid.org/0000-0001-6874-2594
+    - given-names: Nina
+      family-names: Shirman
+      orcid: https://orcid.org/0000-0001-7136-8628
+    - given-names: David
+      family-names: Stansby
+      orcid: https://orcid.org/0000-0002-1365-1908
+    - given-names: Paul J.
+      family-names: Wright
+      orcid: https://orcid.org/0000-0001-9021-611X
+  journal: Journal of Open Source Software
+  volume: 5
+  issue: 55
+  start: 2801
+  year: 2020
+  doi: 10.21105/joss.02801
