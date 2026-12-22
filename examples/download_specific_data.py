@@ -89,10 +89,12 @@ ani = sequence.plot(axes=ax, norm=ImageNormalize(vmin=0, vmax=1e3, stretch=Asinh
 plt.show()
 
 ###############################################################################
-# The files above came from an export request: the JSOC writes each file with
-# the current keywords of its record, and the request needs a registered email.
+# The JSOC by default writes each file with the current keywords from its database.
+# This is called the "export request" and requires an email to be registered.
+#
 # The search results also hold, in the ``image`` column, the path of each file
 # as the JSOC stores it, and a stored file can be downloaded without a request.
+#
 # A search made only for this can leave out ``attrs.jsoc.Notify``.
 # This gets whole images only, and only those that the JSOC still has on disk.
 # The header of a stored file is the one it was written with, so it misses any
