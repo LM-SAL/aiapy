@@ -1,0 +1,1 @@
+The JSOC example now also shows how to download AIA files as the JSOC stores them, without an export request.
