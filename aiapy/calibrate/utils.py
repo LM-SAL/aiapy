@@ -282,7 +282,7 @@ def get_pointing_table(source="lmsal", time_range=None):
     Retrieve the 3-hourly master pointing table (MPT).
 
     By default, this is the whole LMSAL copy of the `JSOC <http://jsoc.stanford.edu/>`__ table.
-    It is republished daily, so it can lag the JSOC table by up to a day.
+    It is republished daily, so it can lag the JSOC table by about a day.
     It is downloaded once and reused: each session downloads it again only if a newer one has been published.
     With ``source="jsoc"``, the entries in ``time_range`` are queried from JSOC instead.
 
