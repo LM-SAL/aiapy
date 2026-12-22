@@ -5,7 +5,7 @@ import http.client
 import urllib.error
 import urllib.request
 from types import SimpleNamespace
-from threading import Event
+from threading import Event, Barrier
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -275,6 +275,7 @@ def test_lmsal_pointing_table_concurrent_first_call(monkeypatch, tmp_path) -> No
     table_file = tmp_path / "aia_pointing_table.csv"
     table_file.write_text(POINTING_TABLE)
     downloads = []
+    together = Barrier(2)
 
     def download():
         downloads.append(table_file)
@@ -282,10 +283,15 @@ def test_lmsal_pointing_table_concurrent_first_call(monkeypatch, tmp_path) -> No
         time.sleep(0.1)
         return table_file
 
+    def call(source):
+        # Both calls are running before either looks for the table, however late a thread starts
+        together.wait(5)
+        return get_pointing_table(source)
+
     monkeypatch.setattr(utils, "_download_pointing_table", download)
     monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {})
     with ThreadPoolExecutor(max_workers=2) as pool:
-        first, second = pool.map(get_pointing_table, ["lmsal", "lmsal"])
+        first, second = pool.map(call, ["lmsal", "lmsal"])
     assert len(first) == len(second) == 1
     assert len(downloads) == 1
 
