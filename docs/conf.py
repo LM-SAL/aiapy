@@ -22,6 +22,8 @@ if on_rtd:
     os.environ["LANG"] = "C"
     os.environ["LC_ALL"] = "C"
     os.environ["PARFIVE_HIDE_PROGRESS"] = "True"
+    # demregpy shows a tqdm progress bar, which the gallery would print line by line
+    os.environ["TQDM_DISABLE"] = "1"
     # Read the Docs kills a build at 900 s and keeps none of Sphinx's output.
     # Stop before that, with the stack of every thread, so the log says what stalled.
     faulthandler.dump_traceback_later(760, exit=True)
