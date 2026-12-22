@@ -11,12 +11,14 @@ We will be filtering the data we require by keywords and requesting short exposu
 import os
 
 import matplotlib.pyplot as plt
+from parfive import Downloader
 
 import astropy.units as u
 from astropy.coordinates import SkyCoord
 from astropy.visualization import AsinhStretch, ImageNormalize
 
 import sunpy.map
+from sunpy import config
 from sunpy.net import Fido, attrs
 
 from aiapy.calibrate import correct_degradation, register, update_pointing
@@ -85,3 +87,29 @@ ax = fig.add_subplot(projection=sequence.maps[0])
 ani = sequence.plot(axes=ax, norm=ImageNormalize(vmin=0, vmax=1e3, stretch=AsinhStretch()))
 
 plt.show()
+
+###############################################################################
+# The JSOC by default writes each file with the current keywords from its database.
+# This is called the "export request" and requires an email to be registered.
+#
+# The search results also hold, in the ``image`` column, the path of each file
+# as the JSOC stores it, and a stored file can be downloaded without a request.
+#
+# A search made only for this can leave out ``attrs.jsoc.Notify``.
+# This gets whole images only, and only those that the JSOC still has on disk.
+# The header of a stored file is the one it was written with, so it misses any
+# change that the JSOC has made to the keywords since.
+#
+# The stored files all have the same name, so we name each one after its record.
+# sunpy's JSOC client uses one connection at the request of the JSOC, so we do the same.
+
+downloader = Downloader(max_conn=1, max_splits=1)
+for record in query["jsoc"]:
+    downloader.enqueue_file(
+        f"http://jsoc.stanford.edu{record['image']}",
+        path=config.get("downloads", "download_dir"),
+        filename=f"aia_{record['WAVELNTH']}_{record['T_REC'].replace(':', '')}.fits",
+    )
+stored_files = downloader.download()
+
+print(stored_files)
