@@ -68,7 +68,6 @@ def test_error_consistent(idl_environment, channel, n_sample, include_eve, inclu
             # NOTE: The /cal keyword (include_preflight) is broken in SSW so it is not tested here
             "include_chianti": ",/temperature" if include_chianti else "",
         },
-        verbose=False,
     )
     error_ssw = ssw["error"] * counts.unit
     error = estimate_error(
@@ -135,7 +134,6 @@ def test_wavelength_response_consistent(idl_environment, channel, kwargs, keywor
         "r = aia_get_response(/area,/dn{{ uv }}{{ keywords }})",
         args={"uv": ",/uv" if fuv else "", "keywords": keywords},
         save_vars=["r"],
-        verbose=False,
     )
     r_ssw = ssw["r"][f"A{channel.to_value('angstrom'):.0f}{thick}"][0]["ea"][0] * u.cm**2 * u.DN / u.ph
     assert_quantity_allclose(r, r_ssw, rtol=1e-4, atol=0.0 * u.cm**2 * u.DN / u.ph)
@@ -153,7 +151,6 @@ def test_effective_area_consistent(idl_environment, uv) -> None:
         """,
         args={"version": version, "respversion": respversion, "uv": uv},
         save_vars=["utc", "channels", "ea0", "ratio"],
-        verbose=False,
     )
     kwargs = {
         "correction_table": get_correction_table(
@@ -204,7 +201,6 @@ def test_temperature_response_consistent(idl_environment, channel, obstime, incl
         "r = aia_get_response(/temperature,/dn,version=10,respversion='20201119_190000'{{ keywords }})",
         args={"keywords": keywords},
         save_vars=["r"],
-        verbose=False,
     )
     r_ssw = ssw["r"][f"A{channel.to_value('angstrom'):.0f}"][0]["tresp"][0] * u.Unit("cm5 DN / (pix s)")
     # TODO: rtol=1e-5 once sunkit-instruments folds on the spectra wavelengths (sunpy/sunkit-instruments#231)
@@ -221,7 +217,6 @@ def test_filter_mesh_parameters_consistent(idl_environment, channel, use_preflig
         """,
         args={"channel": f"{channel.to_value('angstrom'):.0f}", "preflight": int(use_preflightcore)},
         save_vars=["m"],
-        verbose=False,
     )
     m = ssw["m"][0]
     params = aiapy.psf.filter_mesh_parameters(use_preflightcore=use_preflightcore)[channel]
@@ -247,7 +242,6 @@ def test_register_consistent(idl_environment, aia_193_level1_file, aia_193_level
         """,
         args={"file": aia_193_level1_file},
         save_vars=["header", "odata"],
-        verbose=False,
     )
     registered = register(aia_193_level1_map)
     meta = registered.meta
@@ -274,7 +268,6 @@ def test_update_pointing_consistent(idl_environment, aia_193_level1_file, aia_19
         """,
         args={"file": aia_193_level1_file},
         save_vars=["header"],
-        verbose=False,
     )
     meta = update_pointing(aia_193_level1_map, pointing_table=pointing_table).meta
     np.testing.assert_allclose(
@@ -302,7 +295,6 @@ def test_respike_consistent(idl_environment, aia_193_level1_map, tmp_path) -> No
         """,
         args={"path": tmp_path.as_posix()},
         save_vars=["odata"],
-        verbose=False,
     )
     respiked = respike(cutout)
     assert (respiked.data != cutout.data).any()
@@ -320,7 +312,6 @@ def psf_idl(idl_environment, request):
         "psf = aia_calc_psf({{channel}},/use_preflightcore)",
         args={"channel": f"{request.param.value:.0f}"},
         save_vars=["psf"],
-        verbose=False,
     )
     return r["psf"]
 
@@ -351,7 +342,6 @@ def test_deconvolve_consistent(idl_environment, aia_171_positive_map, psf_128, t
         """,
         args={"path": tmp_path.as_posix()},
         save_vars=["out"],
-        verbose=False,
     )
     map_decon = aiapy.psf.deconvolve(aia_171_positive_map, psf=psf_128, iterations=25)
     np.testing.assert_allclose(map_decon.data, ssw["out"], rtol=1e-10)
@@ -380,7 +370,6 @@ def test_aec_consistent(idl_environment, tmp_path) -> None:
         """,
         args={"path": (tmp_path / "hdrs.fits").as_posix()},
         save_vars=["fixcounts_on", "fixcounts_off"],
-        verbose=False,
     )
     rate = correct_aec(
         table,
