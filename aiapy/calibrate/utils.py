@@ -5,10 +5,10 @@ Utilities for computing intensity corrections.
 import os
 import pathlib
 import warnings
-import functools
 import http.client
 import urllib.error
 import urllib.request
+from threading import Lock
 from urllib.parse import urljoin
 
 import numpy as np
@@ -46,6 +46,8 @@ _URL_HASH_ERROR_TABLE = {
 _POINTING_TABLE_URL = (
     "https://raw.githubusercontent.com/LM-SAL/backup-files/refs/heads/aia/generated/aia_pointing_table.csv"
 )
+_POINTING_TABLE_CACHE = {}
+_POINTING_TABLE_LOCK = Lock()
 LATEST_CORRECTION_VERSION = 10
 _URL_HASH_CORRECTION_TABLE = {
     LATEST_CORRECTION_VERSION: (
@@ -223,11 +225,24 @@ def _download_pointing_table(directory=_download_dir):
     return path
 
 
-@functools.cache
-def _lmsal_pointing_table():
-    # NOTE: This checks for a newer table once per session; long-running sessions
-    # can call _lmsal_pointing_table.cache_clear() to check again.
-    return _format_pointing_table(QTable(astropy_ascii.read(_download_pointing_table())))
+def _get_lmsal_pointing_table(obstime=None):
+    """
+    Return a copy of the LMSAL pointing table kept for the session, fetched
+    again if it ends before ``obstime``.
+    """
+    table = _POINTING_TABLE_CACHE.get("table")
+    # A newer table is looked for once per session, and again for an image later than the table held
+    if table is None or (obstime is not None and obstime >= table["T_STOP"].max()):
+        # One download at a time, as concurrent downloads write to the same partial file
+        with _POINTING_TABLE_LOCK:
+            # A table that another caller fetched while this one waited is current
+            if _POINTING_TABLE_CACHE.get("table") is table:
+                # Read before replacing, so the table held survives a check that fails
+                path = _download_pointing_table()
+                _POINTING_TABLE_CACHE["table"] = _format_pointing_table(QTable(astropy_ascii.read(path)))
+            table = _POINTING_TABLE_CACHE["table"]
+    # Copy so callers cannot modify the table cached for the session
+    return table.copy()
 
 
 def _format_pointing_table(table):
@@ -301,8 +316,7 @@ def get_pointing_table(source="lmsal", time_range=None):
         query = f"aia.master_pointing3h[{start.isot}Z-{end.isot}Z]"
         return _format_pointing_table(QTable.from_pandas(_get_data_from_jsoc(query=query, key="**ALL**")))
     if source.lower() == "lmsal":
-        # Copy so callers cannot modify the table cached for the session
-        return _lmsal_pointing_table().copy()
+        return _get_lmsal_pointing_table()
     msg = f"Invalid source: {source}, must be one of 'jsoc' or 'lmsal'"
     raise ValueError(msg)
 

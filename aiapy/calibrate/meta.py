@@ -12,9 +12,9 @@ import astropy.units as u
 from aiapy.calibrate.prep import _degradation_from_epochs
 from aiapy.calibrate.utils import (
     LATEST_CORRECTION_VERSION,
+    _get_lmsal_pointing_table,
     _select_epoch_from_correction_table,
     get_correction_table,
-    get_pointing_table,
 )
 from aiapy.utils.exceptions import AIApyUserWarning
 from aiapy.utils.utils import _add_history
@@ -112,6 +112,8 @@ def update_pointing(smap, *, pointing_table=None):
     pointing_table : `~astropy.table.QTable`
         Table of pointing information.
         You can get this table by calling `aiapy.calibrate.utils.get_pointing_table`.
+        If not given, the LMSAL table is used, and checked for a newer copy when
+        the image is later than its last entry.
 
     Returns
     -------
@@ -134,9 +136,10 @@ def update_pointing(smap, *, pointing_table=None):
             "likely incorrect."
         )
         warnings.warn(msg, AIApyUserWarning, stacklevel=3)
-    call = "update_pointing()" if pointing_table is None else "update_pointing(pointing_table=<supplied>)"
-    if pointing_table is None:
-        pointing_table = get_pointing_table()
+    lmsal = pointing_table is None
+    call = "update_pointing()" if lmsal else "update_pointing(pointing_table=<supplied>)"
+    if lmsal:
+        pointing_table = _get_lmsal_pointing_table(smap.reference_date)
     # Find row in which T_START <= T_OBS < T_STOP
     # The following notes are from a private communication with J. Serafin (LMSAL)
     # and are preserved here to explain the reasoning for selecting the particular
@@ -159,6 +162,11 @@ def update_pointing(smap, *, pointing_table=None):
             f"with first T_START date of {pointing_table[0]['T_START']} "
             f"and a last T_STOP date of {pointing_table[-1]['T_STOP']}."
         )
+        if lmsal and smap.reference_date >= pointing_table["T_STOP"].max():
+            msg += (
+                " The LMSAL copy of the table can be about a day behind JSOC:"
+                ' pass pointing_table=get_pointing_table("jsoc", time_range=...) to query JSOC instead.'
+            )
         raise IndexError(msg)
     i_nearest = np.where(t_obs_in_interval)[0][0]
     w_str = f"{smap.wavelength.to(u.angstrom).value:03.0f}"
