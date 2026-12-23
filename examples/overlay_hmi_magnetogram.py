@@ -22,7 +22,6 @@ from astropy.coordinates import SkyCoord
 import sunpy.map
 
 from aiapy.calibrate import register, update_pointing
-from aiapy.calibrate.utils import get_pointing_table
 
 ###############################################################################
 # We will use a level 1 AIA 171 Å image and an HMI line-of-sight magnetogram
@@ -58,7 +57,7 @@ print(hmi_level_1.scale.axis1, hmi_level_1.meta["crota2"])
 # outside the input are filled with its smallest value, which for a
 # magnetogram is a strong negative field, so we ask for NaN instead.
 
-aia_map = register(update_pointing(aia_level_1, pointing_table=get_pointing_table("lmsal")))
+aia_map = register(update_pointing(aia_level_1))
 hmi_map = register(hmi_level_1, missing=np.nan)
 
 print(aia_map.scale.axis1, aia_map.reference_pixel)
