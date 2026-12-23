@@ -41,23 +41,21 @@ hmi_file = pooch.retrieve(
 aia_level_1, hmi_magnetogram = sunpy.map.Map([aia_file, hmi_file])
 
 ###############################################################################
-# The two instruments record the Sun differently. The HMI image is rotated
-# by 180 degrees, so solar north points down, and its pixels are smaller.
+# The HMI image is rotated by 180 degrees, so solar north points down, 
+# and its pixels are smaller.
 
 print(aia_level_1.scale.axis1, aia_level_1.meta["crota2"])
 print(hmi_magnetogram.scale.axis1, hmi_magnetogram.meta["crota2"])
 
 ###############################################################################
 # `aiapy.calibrate.register` takes both kinds of image. It rotates each one so
-# that solar north is up, rescales it to pixels of 0.6 arcsec, and puts the
+# that solar north is up, rescales it to have pixels at 0.6 arcsec, and puts the
 # center of the Sun at the center of the image. For the AIA image, we update
 # the pointing first.
-#
-# The registered image is wider than the HMI image. By default the pixels
-# outside the input are filled with its smallest value, which for a
-# magnetogram is a strong negative field, so we ask for NaN instead.
 
 aia_map = register(update_pointing(aia_level_1))
+# By default the pixels outside the input are filled with its smallest value
+# which for a magnetogram is a strong negative field, so we ask for NaN instead.
 hmi_map = register(hmi_magnetogram, missing=np.nan)
 
 print(aia_map.scale.axis1, aia_map.reference_pixel)
