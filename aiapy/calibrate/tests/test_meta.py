@@ -116,13 +116,15 @@ def test_update_pointing_fetches_newer_table(synthetic_map, synthetic_pointing_t
 
     monkeypatch.setattr(utils, "_download_pointing_table", download)
     monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {})
-    # The published table ends a day before the image; a table fetched for this call is not fetched twice
+    # The published table ends a day before the image, and a newer one is not looked for again at once
     publish(-1 * u.day)
-    with pytest.raises(IndexError, match=r'get_pointing_table\("jsoc"'):
-        update_pointing(synthetic_map)
+    for _ in range(2):
+        with pytest.raises(IndexError, match=r'get_pointing_table\("jsoc"'):
+            update_pointing(synthetic_map)
     assert len(downloads) == 1
-    # The copy kept for the session is replaced by the table published since
+    # Once the interval has passed, the copy kept for the session is replaced by the table published since
     publish(0 * u.day)
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CHECK_INTERVAL", 0)
     updated = update_pointing(synthetic_map)
     assert updated.reference_pixel.x == synthetic_pointing_table[0]["A_193_X0"]
     assert len(downloads) == 2
@@ -134,7 +136,7 @@ def test_update_pointing_keeps_table_when_check_fails(synthetic_map, synthetic_p
         raise OSError(msg)
 
     monkeypatch.setattr(utils, "_download_pointing_table", offline)
-    monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {"table": synthetic_pointing_table})
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {"table": synthetic_pointing_table, "checked": -np.inf})
     t_obs = synthetic_map.reference_date.isot
     # An image later than the table held for the session looks for a newer one
     synthetic_map.meta["t_obs"] = (synthetic_map.reference_date + 1 * u.day).isot

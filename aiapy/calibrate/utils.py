@@ -2,9 +2,8 @@
 Utilities for computing intensity corrections.
 """
 
-import io
 import os
-import hashlib
+import time
 import pathlib
 import warnings
 import http.client
@@ -50,6 +49,8 @@ _POINTING_TABLE_URL = (
 )
 _POINTING_TABLE_CACHE = {}
 _POINTING_TABLE_LOCK = Lock()
+# Seconds between two looks for a newer table; the table is republished once a day
+_POINTING_TABLE_CHECK_INTERVAL = 600
 LATEST_CORRECTION_VERSION = 10
 _URL_HASH_CORRECTION_TABLE = {
     LATEST_CORRECTION_VERSION: (
@@ -229,28 +230,21 @@ def _download_pointing_table(directory=_download_dir):
 
 def _get_lmsal_pointing_table(obstime=None):
     """
-    Return a copy of the LMSAL pointing table kept for the session, fetched
-    again if it ends before ``obstime``.
+    Return a copy of the LMSAL pointing table kept for the session.
+
+    A newer table is looked for when ``obstime`` is later than the one held,
+    at most once in ``_POINTING_TABLE_CHECK_INTERVAL`` seconds.
     """
-    # Read before the table, so a check that completes in between is not made again
-    checks = _POINTING_TABLE_CACHE.get("checks", 0)
-    table = _POINTING_TABLE_CACHE.get("table")
-    # A newer table is looked for once per session, and again for an image later than the table held
-    if table is None or (obstime is not None and obstime >= table["T_STOP"].max()):
-        # One download at a time, as concurrent downloads write to the same partial file
-        with _POINTING_TABLE_LOCK:
-            # A check that another caller made while this one waited is current
-            if _POINTING_TABLE_CACHE.get("checks", 0) == checks:
-                # Read once, so the table parsed is the one whose digest is kept
-                content = _download_pointing_table().read_bytes()
-                digest = hashlib.sha256(content).digest()
-                # A file that has not changed is not parsed again, as that takes most of a second
-                if digest != _POINTING_TABLE_CACHE.get("digest"):
-                    # Parsed before replacing, so the table held survives a file that cannot be read
-                    table = _format_pointing_table(QTable(astropy_ascii.read(io.BytesIO(content))))
-                    _POINTING_TABLE_CACHE.update(table=table, digest=digest)
-                _POINTING_TABLE_CACHE["checks"] = checks + 1
-            table = _POINTING_TABLE_CACHE["table"]
+    # One caller at a time, as concurrent downloads write to the same partial file
+    with _POINTING_TABLE_LOCK:
+        table = _POINTING_TABLE_CACHE.get("table")
+        if table is None or (
+            obstime is not None
+            and obstime >= table["T_STOP"].max()
+            and time.monotonic() - _POINTING_TABLE_CACHE["checked"] >= _POINTING_TABLE_CHECK_INTERVAL
+        ):
+            table = _format_pointing_table(QTable(astropy_ascii.read(_download_pointing_table())))
+            _POINTING_TABLE_CACHE.update(table=table, checked=time.monotonic())
     # Copy so callers cannot modify the table cached for the session
     return table.copy()
 

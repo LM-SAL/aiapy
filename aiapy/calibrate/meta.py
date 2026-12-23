@@ -113,7 +113,7 @@ def update_pointing(smap, *, pointing_table=None):
         Table of pointing information.
         You can get this table by calling `aiapy.calibrate.utils.get_pointing_table`.
         If not given, the LMSAL table is used, and checked for a newer copy when
-        the image is later than its last entry.
+        the image is later than its last entry, at most once in ten minutes.
 
     Returns
     -------
