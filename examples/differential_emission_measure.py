@@ -107,13 +107,14 @@ if __name__ == "__main__":
 # does not accept negative counts, which the dark subtraction leaves in faint
 # pixels, so we set them to zero.
 #
-# We compute each temperature response at the time of its image.
-# `demregpy.dn2dem` takes arrays with the channel as the last axis, so we then
-# stack the six count rates, uncertainties and responses.
+# We compute each temperature response at the time of its image, from the
+# CHIANTI 11 emissivities. `demregpy.dn2dem` takes arrays with the channel as
+# the last axis, so we then stack the six count rates, uncertainties and
+# responses.
 
 if __name__ == "__main__":
     error_table = get_error_table()
-    spectra = get_source_spectra()
+    spectra = get_source_spectra("chianti11")
 
     count_rates, errors, responses = [], [], []
     for aia_map in region.values():
