@@ -76,7 +76,7 @@ jobs:
     needs: [core]
     uses: OpenAstronomy/github-actions-workflows/.github/workflows/tox.yml@1285b95e32c783cfa40eb2ffbd6ca4cd023fb884  # v3.2.2
     with:
-      default_python: '3.13'
+      default_python: '3.14'
       submodules: false
       pytest: false
       toxdeps: tox-pypi-filter
@@ -114,7 +114,7 @@ jobs:
     needs: [docs]
     uses: OpenAstronomy/github-actions-workflows/.github/workflows/tox.yml@1285b95e32c783cfa40eb2ffbd6ca4cd023fb884  # v3.2.2
     with:
-      default_python: '3.13'
+      default_python: '3.14'
       submodules: false
       pytest: false
       toxdeps: tox-pypi-filter
