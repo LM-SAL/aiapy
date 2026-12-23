@@ -15,23 +15,30 @@ channels can take its place.
 
 This example needs sunpy 8.1 or later, which lets maps go in an
 `ndcube.NDCollection`.
+
+``demregpy`` solves the pixels in several processes. On Windows, on macOS,
+and on Linux from Python 3.14, each of them imports this script again when
+it starts. The imports and every step are therefore under
+``if __name__ == "__main__":``, so that those processes do not repeat them.
+In a notebook, you can leave that line out.
 """
 
-import matplotlib.pyplot as plt
-import numpy as np
-import pooch
-from demregpy import dn2dem
-from matplotlib.colors import LogNorm
-from ndcube import NDCollection
+if __name__ == "__main__":
+    import matplotlib.pyplot as plt
+    import numpy as np
+    import pooch
+    from demregpy import dn2dem
+    from matplotlib.colors import LogNorm
+    from ndcube import NDCollection
 
-import astropy.units as u
-from astropy.coordinates import SkyCoord
+    import astropy.units as u
+    from astropy.coordinates import SkyCoord
 
-import sunpy.map
+    import sunpy.map
 
-from aiapy.calibrate import estimate_error, register, update_pointing
-from aiapy.calibrate.utils import get_error_table, get_pointing_table
-from aiapy.response import Channel, get_source_spectra, get_temperature_response
+    from aiapy.calibrate import estimate_error, register, update_pointing
+    from aiapy.calibrate.utils import get_error_table, get_pointing_table
+    from aiapy.response import Channel, get_source_spectra, get_temperature_response
 
 ###############################################################################
 # The DEM says how much plasma there is along the line of sight at each
@@ -41,12 +48,6 @@ from aiapy.response import Channel, get_source_spectra, get_temperature_response
 # We will use six full-disk level 1 images from 2011 November 8, taken within
 # 12 seconds of each other. They are hosted online for this example.
 # For other dates, you can download the images with ``sunpy.net.Fido``.
-#
-# ``demregpy`` solves the pixels in several processes. On Windows, on macOS,
-# and on Linux from Python 3.14, each of them imports this script again when
-# it starts. Every step is therefore under ``if __name__ == "__main__":``, so
-# that those processes do not repeat it. In a notebook, you can leave that
-# line out.
 
 if __name__ == "__main__":
     base_url = "https://github.com/LM-SAL/aiapy-data/releases/download/v1/aia.lev1_euv_12s.2011-11-08T"
