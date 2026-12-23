@@ -26,7 +26,7 @@ from aiapy.calibrate.utils import get_pointing_table
 
 ###############################################################################
 # We will use a level 1 AIA 171 Å image and an HMI line-of-sight magnetogram
-# from 2011 November 8, taken 44 seconds apart. They are hosted online for
+# from 2011 November 8, taken 22 seconds apart. They are hosted online for
 # this example. For other dates, you can download both with
 # ``sunpy.net.Fido``.
 
@@ -79,7 +79,8 @@ ax = fig.add_subplot(122, projection=hmi_map)
 hmi_map.plot(axes=ax)
 
 ###############################################################################
-# The two images are now on the same pixel grid, so the same pixels show the
+# The two images are now on the same pixel grid. The Sun rotates by only a
+# tenth of a pixel in the 22 seconds between them, so the same pixels show the
 # same part of the Sun in both. We find the pixel at the corner of an active
 # region just north of disk center once, and cut the same pixels out of both
 # images.
