@@ -243,7 +243,10 @@ def _get_lmsal_pointing_table(obstime=None):
             and obstime >= table["T_STOP"].max()
             and time.monotonic() - _POINTING_TABLE_CACHE["checked"] >= _POINTING_TABLE_CHECK_INTERVAL
         ):
-            table = _format_pointing_table(QTable(astropy_ascii.read(_download_pointing_table())))
+            new = _format_pointing_table(QTable(astropy_ascii.read(_download_pointing_table())))
+            # The copy on disk can be older than the table held, when another process put it there
+            if table is None or new["T_STOP"].max() >= table["T_STOP"].max():
+                table = new
             _POINTING_TABLE_CACHE.update(table=table, checked=time.monotonic())
     # Copy so callers cannot modify the table cached for the session
     return table.copy()

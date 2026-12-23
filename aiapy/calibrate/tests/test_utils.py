@@ -305,6 +305,18 @@ def test_lmsal_pointing_table_concurrent_calls_share_a_download(monkeypatch, tmp
     assert len(downloads) == 1
 
 
+def test_lmsal_pointing_table_older_copy_on_disk_is_not_taken(monkeypatch, tmp_path) -> None:
+    table_file = tmp_path / "aia_pointing_table.csv"
+    table_file.write_text(POINTING_TABLE.replace("03:00:00Z", "06:00:00Z"))
+    monkeypatch.setattr(utils, "_download_pointing_table", lambda: table_file)
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {})
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CHECK_INTERVAL", 0)
+    get_pointing_table("lmsal")
+    # Another process leaves an older table on disk, which a look for a newer one then reads
+    table_file.write_text(POINTING_TABLE)
+    assert utils._get_lmsal_pointing_table(Time("2011-01-01"))["T_STOP"].max() == Time("2010-05-13T06:00:00")
+
+
 def test_pointing_table_offline_warning_names_caller(monkeypatch, tmp_path) -> None:
     (tmp_path / "aia_pointing_table.csv").write_text(POINTING_TABLE)
     monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen([], error=TimeoutError("offline")))
