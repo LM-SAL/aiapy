@@ -150,13 +150,13 @@ if __name__ == "__main__":
 # positive at every temperature, it returns its last attempt, so we blank the
 # few pixels where that happened. It also returns the reduced
 # :math:`\chi^2` of each pixel, which says how well the DEM reproduces the six
-# count rates.
+# count rates. We print its median over the pixels that we keep.
 
 if __name__ == "__main__":
     no_solution = (dem < 0).any(axis=-1)
     dem[no_solution] = np.nan
     print(no_solution.mean())
-    print(np.median(chi_squared))
+    print(np.median(chi_squared[~no_solution]))
 
 ###############################################################################
 # Multiplying the DEM by the width of the bins gives the emission measure in
