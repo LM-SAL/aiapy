@@ -135,7 +135,7 @@ if __name__ == "__main__":
 
 if __name__ == "__main__":
     temperature_edges = 10 ** np.arange(5.7, 7.05, 0.1) * u.K
-    dem, dem_error, _, chi_squared, _ = dn2dem(
+    dem, _, _, chi_squared, _ = dn2dem(
         count_rates,
         errors,
         response_matrix,
