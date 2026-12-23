@@ -1,3 +1,5 @@
+import functools
+import urllib.request
 from unittest.mock import Mock
 
 import numpy as np
@@ -145,6 +147,26 @@ def test_update_pointing_keeps_table_when_check_fails(synthetic_map, synthetic_p
     synthetic_map.meta["t_obs"] = t_obs
     updated = update_pointing(synthetic_map)
     assert updated.reference_pixel.x == synthetic_pointing_table[0]["A_193_X0"]
+
+
+def test_update_pointing_offline_warning_names_caller(
+    synthetic_map, synthetic_pointing_table, monkeypatch, tmp_path
+) -> None:
+    table = synthetic_pointing_table.copy()
+    table["T_START"], table["T_STOP"] = table["T_START"].isot, table["T_STOP"].isot
+    table.write(tmp_path / "aia_pointing_table.csv", format="ascii.csv")
+
+    def offline(request, timeout):  # NOQA: ARG001
+        msg = "offline"
+        raise TimeoutError(msg)
+
+    monkeypatch.setattr(urllib.request, "urlopen", offline)
+    # A partial adds no frame between the caller and the warning
+    monkeypatch.setattr(utils, "_download_pointing_table", functools.partial(utils._download_pointing_table, tmp_path))
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {})
+    with pytest.warns(AIApyUserWarning, match="Could not check for a newer pointing table") as record:
+        update_pointing(synthetic_map)
+    assert record[0].filename == __file__
 
 
 def test_update_pointing_resampled_warning(synthetic_map, synthetic_pointing_table) -> None:
