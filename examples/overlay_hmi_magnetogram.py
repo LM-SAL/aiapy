@@ -88,8 +88,9 @@ hmi_map.plot(axes=ax)
 # give the position of SDO in different ways, which differ by 0.08 degrees in
 # longitude here. The same coordinate would land two pixels apart.
 #
-# We then draw the contours of the magnetic field at 500 G, in red for the
-# positive polarity and in blue for the negative one, over the AIA image.
+# We then draw the contours of the magnetic field at 500 G over the AIA image,
+# in blue for the positive polarity and in red for the negative one, as in
+# the HMI color map.
 
 bottom_left = SkyCoord(-285 * u.arcsec, 19 * u.arcsec, frame=aia_map.coordinate_frame)
 y0, x0 = aia_map.wcs.world_to_array_index(bottom_left)
@@ -99,7 +100,7 @@ hmi_region = hmi_map.submap([x0, y0] * u.pix, width=900 * u.pix, height=900 * u.
 fig = plt.figure()
 ax = fig.add_subplot(projection=aia_region)
 aia_region.plot(axes=ax, clip_interval=(1, 99.9) * u.percent)
-ax.contour(hmi_region.data, levels=[-500, 500], colors=["tab:blue", "tab:red"], linewidths=0.8)
+ax.contour(hmi_region.data, levels=[-500, 500], colors=["tab:red", "tab:blue"], linewidths=0.8)
 ax.set_title("HMI magnetogram contours on AIA 171 Å")
 
 ###############################################################################
