@@ -1,11 +1,10 @@
-import time
 import functools
 import contextlib
 import http.client
 import urllib.error
 import urllib.request
 from types import SimpleNamespace
-from threading import Event, Barrier
+from threading import Lock, Event, Barrier
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -271,27 +270,42 @@ def test_lmsal_pointing_table_cached_per_session(monkeypatch, tmp_path) -> None:
     assert len(downloads) == 1
 
 
-def test_lmsal_pointing_table_concurrent_first_call(monkeypatch, tmp_path) -> None:
+class _LockReachedTogether:
+    """
+    A lock that two callers reach before either takes it, so that both have
+    looked at the cache before the first one downloads.
+    """
+
+    def __init__(self) -> None:
+        self._lock, self._together = Lock(), Barrier(2)
+
+    def __enter__(self) -> None:
+        self._together.wait(5)
+        self._lock.acquire()
+
+    def __exit__(self, *args) -> None:
+        self._lock.release()
+
+
+# With no table held, and with one that ends before the image and has not changed since
+@pytest.mark.parametrize("held", [False, True])
+def test_lmsal_pointing_table_concurrent_calls_share_a_download(monkeypatch, tmp_path, held) -> None:
     table_file = tmp_path / "aia_pointing_table.csv"
     table_file.write_text(POINTING_TABLE)
     downloads = []
-    together = Barrier(2)
 
     def download():
         downloads.append(table_file)
-        # Long enough for the second call to arrive while the first is downloading
-        time.sleep(0.1)
         return table_file
-
-    def call(source):
-        # Both calls are running before either looks for the table, however late a thread starts
-        together.wait(5)
-        return get_pointing_table(source)
 
     monkeypatch.setattr(utils, "_download_pointing_table", download)
     monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {})
+    if held:
+        get_pointing_table("lmsal")
+        downloads.clear()
+    monkeypatch.setattr(utils, "_POINTING_TABLE_LOCK", _LockReachedTogether())
     with ThreadPoolExecutor(max_workers=2) as pool:
-        first, second = pool.map(call, ["lmsal", "lmsal"])
+        first, second = pool.map(utils._get_lmsal_pointing_table, [Time("2011-01-01")] * 2)
     assert len(first) == len(second) == 1
     assert len(downloads) == 1
 
@@ -320,6 +334,32 @@ def test_lmsal_pointing_table_check_does_not_block_readers(monkeypatch, tmp_path
         assert len(get_pointing_table("lmsal")) == 1
         release.set()
         check.result()
+
+
+def test_lmsal_pointing_table_unchanged_file_is_not_parsed_again(monkeypatch, tmp_path) -> None:
+    table_file = tmp_path / "aia_pointing_table.csv"
+    table_file.write_text(POINTING_TABLE)
+    (tmp_path / "aia_pointing_table.etag").write_text('"v1"')
+    not_modified = urllib.error.HTTPError(utils._POINTING_TABLE_URL, 304, "Not Modified", {}, None)
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen([], error=not_modified))
+    monkeypatch.setattr(utils, "_download_pointing_table", functools.partial(_download_pointing_table, tmp_path))
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {})
+    parsed = []
+    format_pointing_table = utils._format_pointing_table
+
+    def count_parsed(table):
+        parsed.append(table)
+        return format_pointing_table(table)
+
+    monkeypatch.setattr(utils, "_format_pointing_table", count_parsed)
+    later = Time("2011-01-01")
+    utils._get_lmsal_pointing_table(later)
+    utils._get_lmsal_pointing_table(later)
+    assert len(parsed) == 1
+    # A table that another process has put in its place is read
+    table_file.write_text(POINTING_TABLE.replace("03:00:00Z", "06:00:00Z"))
+    assert utils._get_lmsal_pointing_table(later)["T_STOP"].max() == Time("2010-05-13T06:00:00")
+    assert len(parsed) == 2
 
 
 def test_pointing_table_offline_warning_names_caller(monkeypatch, tmp_path) -> None:

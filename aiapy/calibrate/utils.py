@@ -2,7 +2,9 @@
 Utilities for computing intensity corrections.
 """
 
+import io
 import os
+import hashlib
 import pathlib
 import warnings
 import http.client
@@ -230,16 +232,24 @@ def _get_lmsal_pointing_table(obstime=None):
     Return a copy of the LMSAL pointing table kept for the session, fetched
     again if it ends before ``obstime``.
     """
+    # Read before the table, so a check that completes in between is not made again
+    checks = _POINTING_TABLE_CACHE.get("checks", 0)
     table = _POINTING_TABLE_CACHE.get("table")
     # A newer table is looked for once per session, and again for an image later than the table held
     if table is None or (obstime is not None and obstime >= table["T_STOP"].max()):
         # One download at a time, as concurrent downloads write to the same partial file
         with _POINTING_TABLE_LOCK:
-            # A table that another caller fetched while this one waited is current
-            if _POINTING_TABLE_CACHE.get("table") is table:
-                # Read before replacing, so the table held survives a check that fails
-                path = _download_pointing_table()
-                _POINTING_TABLE_CACHE["table"] = _format_pointing_table(QTable(astropy_ascii.read(path)))
+            # A check that another caller made while this one waited is current
+            if _POINTING_TABLE_CACHE.get("checks", 0) == checks:
+                # Read once, so the table parsed is the one whose digest is kept
+                content = _download_pointing_table().read_bytes()
+                digest = hashlib.sha256(content).digest()
+                # A file that has not changed is not parsed again, as that takes most of a second
+                if digest != _POINTING_TABLE_CACHE.get("digest"):
+                    # Parsed before replacing, so the table held survives a file that cannot be read
+                    table = _format_pointing_table(QTable(astropy_ascii.read(io.BytesIO(content))))
+                    _POINTING_TABLE_CACHE.update(table=table, digest=digest)
+                _POINTING_TABLE_CACHE["checks"] = checks + 1
             table = _POINTING_TABLE_CACHE["table"]
     # Copy so callers cannot modify the table cached for the session
     return table.copy()
