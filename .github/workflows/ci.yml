@@ -66,17 +66,25 @@ jobs:
       coverage: codecov-oidc
       toxdeps: tox-pypi-filter
       envs: |
+        # h5py has no Python 3.15 wheel yet, so pip builds it and needs the HDF5 library; drop both `libraries` when it has one
+        - linux: py315
+          libraries:
+            apt:
+              - libhdf5-dev
         - windows: py313
         - macos: py314
         - linux: py313-oldestdeps
           toxdeps: tox-uv tox-pypi-filter pip
-        - linux: py314-devdeps
+        - linux: py315-devdeps
+          libraries:
+            apt:
+              - libhdf5-dev
 
   docs:
     needs: [core]
     uses: OpenAstronomy/github-actions-workflows/.github/workflows/tox.yml@1285b95e32c783cfa40eb2ffbd6ca4cd023fb884  # v3.2.2
     with:
-      default_python: '3.13'
+      default_python: '3.14'
       submodules: false
       pytest: false
       toxdeps: tox-pypi-filter
@@ -114,7 +122,7 @@ jobs:
     needs: [docs]
     uses: OpenAstronomy/github-actions-workflows/.github/workflows/tox.yml@1285b95e32c783cfa40eb2ffbd6ca4cd023fb884  # v3.2.2
     with:
-      default_python: '3.13'
+      default_python: '3.14'
       submodules: false
       pytest: false
       toxdeps: tox-pypi-filter
@@ -138,7 +146,7 @@ jobs:
     needs: [test, docs]
     uses: OpenAstronomy/github-actions-workflows/.github/workflows/publish_pure_python.yml@1285b95e32c783cfa40eb2ffbd6ca4cd023fb884  # v3.2.2
     with:
-      python-version: '3.13'
+      python-version: '3.14'
       test_extras: 'all,tests'
       test_command: 'pytest -p no:warnings --doctest-rst --pyargs aiapy'
       submodules: false
