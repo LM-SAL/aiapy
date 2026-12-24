@@ -1,0 +1,1 @@
+Added a gallery example that registers an HMI magnetogram onto the AIA pixel grid and overlays it on an AIA image.
