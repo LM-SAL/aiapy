@@ -4,7 +4,7 @@
 How well ``desaturate`` rebuilds saturated pixels
 =================================================
 
-`aiapy.calibrate.desaturate` rebuilds the saturated pixels of an image, and the pixels that their charge bled into, from the images taken just before and after it.
+`aiapy.calibrate.desaturate` rebuilds the saturated pixels of an image, and the pixels that their charge bled into, from the shorter exposures taken just before and after it.
 This page records how that was checked.
 
 Against withheld short exposures
@@ -39,7 +39,8 @@ Images that cannot be rebuilt
 =============================
 
 In the header keywords of 20 flares, 5% of the saturated normal exposures had no short exposure within a minute, because the exposure control was not alternating in that channel, and in 7% every short exposure within a minute had saturated pixels of its own (0.1% as many, in the median).
-The pixels that no image within a minute has clean are left as recorded and are set in the mask of the map.
+The pixels that no shorter exposure within a minute has clean are left as recorded and are set in the mask of the map.
+They can only be rebuilt from the diffraction pattern, as Adaptive SE-DESAT does :cite:p:`guastavino2026`.
 
 Against DESAT
 =============
@@ -66,7 +67,7 @@ The error is the sum of the absolute differences from the truth over the affecte
       - 10416
       - 0.613
       - 0.434
-      - 0.023
+      - 0.022
     * - 16:35:34
       - 10922
       - 0.627
@@ -74,6 +75,6 @@ The error is the sum of the absolute differences from the truth over the affecte
       -
 
 This truth favours `~aiapy.calibrate.desaturate`, which reads the same kind of image that the truth is made of.
-Its figure is for the middle exposure with the two short exposures that make the truth withheld, so that it is rebuilt from images 24 to 38 s away; the other two long exposures have no short exposure left on one side when theirs are withheld.
+Its figure is for the middle exposure with the two short exposures that make the truth withheld, so that it is rebuilt from the short exposures 34 s before and 38 s after it; the other two long exposures have no short exposure left on one side when theirs are withheld.
 DESAT ran with its default settings on cutouts of 1000 by 1000 pixels, and its error is 0.36 to 0.39 over the pixels at or above 15000 DN, which are the ones it rebuilds, and 0.76 to 0.78 over the other affected pixels.
 Summed over the affected pixels it gives 1.14 to 1.16 times the truth, where the recorded image has 0.94 to 0.95.

@@ -23,6 +23,8 @@ _BLEED_LEVEL = 2 / 3
 _BLEED_MARGIN = 3
 # A frame says how bright a pixel is in another frame only if it was taken this close to it
 _LONGEST_GAP = 60 * u.s
+# And only if it was this much shorter: an equally long frame has the pixel clean only when the pixel was fainter
+_SHORTER = 0.9
 
 
 def _affected(image, level):
@@ -66,14 +68,17 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
     exposure with much shorter ones, in which few or none of these pixels are
     saturated.
 
-    Each affected pixel of an image is rebuilt from the images taken just
-    before and after it in which that pixel is not affected: its count rate is
-    interpolated linearly in time and multiplied by the exposure time. This
-    uses the short exposures where they are good, as DESAT does for its
-    background :cite:p:`schwartz2014`.
+    Each affected pixel of an image is rebuilt from the shorter exposures
+    taken just before and after it in which that pixel is not affected: its
+    count rate is interpolated linearly in time and multiplied by the exposure
+    time. This uses the short exposures where they are good, as DESAT does
+    for its background :cite:p:`schwartz2014`.
 
-    A pixel that is affected in all images within a minute is left as it was
-    recorded and is set in the mask of the map.
+    A pixel that is affected in all shorter exposures within a
+    minute is left as it was recorded and is set in the mask of the map. In a
+    series without shorter exposures, such as the 171 Å images of some flares,
+    that is every affected pixel: those can only be rebuilt from the
+    diffraction pattern, as Adaptive SE-DESAT does :cite:p:`guastavino2026`.
 
     .. note::
 
@@ -104,6 +109,9 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
 
     Notes
     -----
+    An exposure is shorter if it lasted under 0.9 of the exposure time of the
+    image that is rebuilt.
+
     The affected pixels of an image are its saturated pixels and the pixels
     above and below them in their column, as long as these read over two
     thirds of the saturation level, and three pixels more. The ends of a
@@ -140,7 +148,7 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
     level = saturation_level.to_value(maps[0].unit)
     affected = [_affected(smap.data, level) for smap in maps]
     seconds = np.array([(smap.reference_date - maps[0].reference_date).to_value(u.s) for smap in maps])
-    exposures = [smap.exposure_time.to_value(u.s) for smap in maps]
+    exposures = np.array([smap.exposure_time.to_value(u.s) for smap in maps])
     desaturated = []
     for this, smap in enumerate(maps):
         pixels = affected[this]
@@ -148,12 +156,13 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
             desaturated.append(smap)
             continue
         gap = np.abs(seconds - seconds[this])
-        near = np.flatnonzero((np.arange(len(maps)) != this) & (gap <= _LONGEST_GAP.to_value(u.s)))
+        # A frame without an exposure time, or with a negative one, gives no count rate
+        shorter = (exposures > 0) & (exposures < _SHORTER * exposures[this])
+        near = np.flatnonzero(shorter & (gap <= _LONGEST_GAP.to_value(u.s)))
         # The reshape gives the arrays their second axis when no frame is near
         shape = (near.size, pixels.sum())
-        # A frame without an exposure time, or with NaN at a pixel, says nothing about that pixel
-        with np.errstate(divide="ignore", invalid="ignore"):
-            rates = np.array([maps[frame].data[pixels] / exposures[frame] for frame in near]).reshape(shape)
+        rates = np.array([maps[frame].data[pixels] / exposures[frame] for frame in near]).reshape(shape)
+        # NaN says nothing about a pixel either
         clean = np.array([~affected[frame][pixels] for frame in near], dtype=bool).reshape(shape) & np.isfinite(rates)
         flux = exposures[this] * _from_other_frames(rates, clean, seconds[near] - seconds[this])
         image = smap.data.astype(float)

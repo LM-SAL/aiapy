@@ -71,14 +71,16 @@ def test_desaturate_from_other_frames():
         assert "history" not in maps[frame].meta
 
 
-def test_desaturate_ignores_rates_that_are_not_finite():
-    # A frame without an exposure time, and NaN in the short exposure nearest to the long one
+@pytest.mark.parametrize("no_exposure", [0, -0.1])
+def test_desaturate_ignores_what_gives_no_rate(no_exposure):
+    # A frame whose exposure time is zero or negative, and NaN in the short exposure nearest to the long one
     yy, xx = np.mgrid[:96, :96]
     flare = 6e4 * np.exp(-((xx - 40) ** 2 / (2 * 2**2) + (yy - 50) ** 2 / (2 * 3**2)))
     seconds = [0, 12, 18, 24, 36]
-    exposures = [0.1, 0.1, 0, 2, 0.1]
+    exposures = [0.1, 0.1, 0.1, 2, 0.1]
     rates = [100 + xx + flare * (1 + 0.02 * time) for time in seconds]
     maps = [_frame(*frame) for frame in zip(rates, seconds, exposures, strict=True)]
+    maps[2].meta["exptime"] = no_exposure
     maps[1].data[45:55, 38:43] = np.nan
 
     result = desaturate(maps)[3]
@@ -116,6 +118,25 @@ def test_desaturate_masks_what_no_frame_has():
     late = desaturate([maps[1], _frame(rate, 100, 0.3)])[0]
     assert np.array_equal(late.data, recorded)
     assert late.mask.sum() > (recorded >= SATURATION_LEVEL).sum()
+
+
+@pytest.mark.parametrize("exposure", [2, 1.9])
+def test_desaturate_needs_a_shorter_exposure(exposure):
+    # A flare that brightens between exposures of the same length, as in the 171 Å images of 2024-03-19
+    yy, xx = np.mgrid[:96, :96]
+    flare = 6e4 * np.exp(-((xx - 40) ** 2 / (2 * 2**2) + (yy - 50) ** 2 / (2 * 3**2)))
+    maps = [_frame(100 + xx + 0.05 * flare, 0, exposure), _frame(100 + xx + flare, 12, 2)]
+    recorded = maps[1].data
+    affected = _affected(recorded, SATURATION_LEVEL)
+    assert not _affected(maps[0].data, SATURATION_LEVEL).any()
+
+    result = desaturate(maps)[1]
+
+    # The frame before read these pixels when they were faint, which is not what they held when they saturated
+    assert np.array_equal(result.data, recorded)
+    assert np.array_equal(result.mask, affected)
+    assert result.meta["nsatpix"] == (recorded >= SATURATION_LEVEL).sum() > 200
+    assert history(result).endswith(f", 0 pixels rebuilt, {affected.sum()} left as recorded")
 
 
 @pytest.mark.remote_data

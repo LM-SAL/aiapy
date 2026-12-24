@@ -25,8 +25,8 @@ from aiapy.calibrate import desaturate
 # ("blooming"). During a flare, the automatic exposure control of AIA
 # alternates the normal exposure with much shorter ones, in which these
 # pixels are not saturated. `aiapy.calibrate.desaturate` rebuilds the saturated
-# and bloomed pixels of an image from the images taken just before and after
-# it.
+# and bloomed pixels of an image from the shorter exposures taken just before
+# and after it.
 #
 # This example uses three hosted level 1 131 Å images of the X1.4 flare of
 # 2012 July 12: a normal exposure, and the short exposures taken 10 s before
@@ -59,9 +59,9 @@ for aia_map in aia_maps:
 ###############################################################################
 # `aiapy.calibrate.desaturate` takes all the images of a channel in one call
 # and returns them in the same order. For each saturated or bloomed pixel of
-# an image, it interpolates the count rate of the images before and after in
-# which that pixel is good to the time of the image, and multiplies it by the
-# exposure time. An image without saturated pixels is returned as it is.
+# an image, it interpolates the count rate of the shorter exposures before and
+# after in which that pixel is good to the time of the image, and multiplies it
+# by the exposure time. An image without saturated pixels is returned as it is.
 #
 # The images have to be level 1, before `aiapy.calibrate.register`, since the
 # charge bleeds along the columns of the detector, which are the columns of a
@@ -73,9 +73,9 @@ aia_map = aia_maps[1]
 aia_map_desaturated = aia_maps_desaturated[1]
 
 ###############################################################################
-# A pixel that is saturated or bloomed in all the images within a minute
-# cannot be rebuilt. It keeps the value that was recorded and is set in the
-# mask of the map. Here, the short exposures have every pixel.
+# A pixel that is saturated or bloomed in all the shorter exposures within a
+# minute cannot be rebuilt. It keeps the value that was recorded and is set in
+# the mask of the map. Here, the short exposures have every pixel.
 
 print(f"{aia_map_desaturated.mask.sum()} pixels could not be rebuilt")
 
