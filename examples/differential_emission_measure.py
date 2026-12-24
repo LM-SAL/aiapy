@@ -41,8 +41,23 @@ if __name__ == "__main__":
 
 ###############################################################################
 # The DEM says how much plasma there is along the line of sight at each
-# temperature. Each EUV channel of AIA responds to a different range of
-# temperatures, so six images taken at nearly the same time constrain it.
+# temperature: :math:`\mathrm{DEM}(T) = n_e^2\,\mathrm{d}h/\mathrm{d}T`, where
+# :math:`n_e` is the electron density and :math:`h` is the distance along the
+# line of sight. For optically thin plasma, the count rate :math:`g_i` of
+# channel :math:`i` is
+#
+# .. math::
+#
+#     g_i = \int K_i(T)\,\mathrm{DEM}(T)\,\mathrm{d}T
+#
+# where :math:`K_i` is the temperature response of the channel.
+# :cite:t:`delzanna2018` review the DEM and the diagnostics built on it.
+#
+# Each EUV channel of AIA responds to a different range of temperatures, so
+# six images taken at nearly the same time constrain the DEM. They do not
+# determine it: the responses are broad and overlap, so many DEMs give the
+# same six count rates within their uncertainties :cite:p:`guennou2012`.
+# A solver therefore adds a condition, such as smoothness, to choose one.
 #
 # We will use six full-disk level 1 images from 2011 November 8, taken within
 # 12 seconds of each other. They are hosted online for this example.
@@ -107,9 +122,11 @@ if __name__ == "__main__":
 # pixels, so we set them to zero.
 #
 # We compute each temperature response at the time of its image, from the
-# CHIANTI 11 emissivities. `demregpy.dn2dem` takes arrays with the channel as
-# the last axis, so we then stack the six count rates, uncertainties and
-# responses.
+# CHIANTI 11 emissivities :cite:p:`dufresne2024`. These assume coronal
+# abundances, ionization equilibrium and a constant pressure of
+# :math:`10^{15}\,\mathrm{K\,cm^{-3}}`, and the DEM depends on those choices.
+# `demregpy.dn2dem` takes arrays with the channel as the last axis, so we then
+# stack the six count rates, uncertainties and responses.
 
 if __name__ == "__main__":
     error_table = get_error_table()
