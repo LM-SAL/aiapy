@@ -41,7 +41,7 @@ hmi_file = pooch.retrieve(
 aia_level_1, hmi_magnetogram = sunpy.map.Map([aia_file, hmi_file])
 
 ###############################################################################
-# The HMI image is rotated by 180 degrees, so solar north points down, 
+# The HMI image is rotated by 180 degrees, so solar north points down,
 # and its pixels are smaller.
 
 print(aia_level_1.scale.axis1, aia_level_1.meta["crota2"])
