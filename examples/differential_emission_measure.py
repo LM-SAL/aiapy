@@ -163,11 +163,12 @@ if __name__ == "__main__":
 
 ###############################################################################
 # The result holds the DEM of each pixel in each temperature bin, in units of
-# :math:`\mathrm{cm^{-5}\,K^{-1}}`. When the solver finds no solution that is
-# positive at every temperature, it returns its last attempt, so we blank the
-# few pixels where that happened. It also returns the reduced
-# :math:`\chi^2` of each pixel, which says how well the DEM reproduces the six
-# count rates. We print its median over the pixels that we keep.
+# :math:`\mathrm{cm^{-5}\,K^{-1}}`. When the solver finds no solution without
+# a negative value, it returns its last attempt, so we blank the few pixels
+# where that happened and print their fraction. It also returns the
+# :math:`\chi^2` of each pixel divided by the number of channels, which says
+# how well the DEM reproduces the six count rates. We print its median over
+# the pixels that we keep.
 
 if __name__ == "__main__":
     no_solution = (dem < 0).any(axis=-1)
