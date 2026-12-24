@@ -73,7 +73,7 @@ def test_desaturate_from_other_frames():
 
 @pytest.mark.parametrize("no_exposure", [0, -0.1])
 def test_desaturate_ignores_what_gives_no_rate(no_exposure):
-    # A frame whose exposure time is zero or negative, and NaN in the short exposure nearest to the long one
+    # A frame whose exposure time is zero or negative, and NaN and a masked pixel in the short exposure nearest to the long one
     yy, xx = np.mgrid[:96, :96]
     flare = 6e4 * np.exp(-((xx - 40) ** 2 / (2 * 2**2) + (yy - 50) ** 2 / (2 * 3**2)))
     seconds = [0, 12, 18, 24, 36]
@@ -82,6 +82,8 @@ def test_desaturate_ignores_what_gives_no_rate(no_exposure):
     maps = [_frame(*frame) for frame in zip(rates, seconds, exposures, strict=True)]
     maps[2].meta["exptime"] = no_exposure
     maps[1].data[45:55, 38:43] = np.nan
+    maps[1].data[50, 44] = 9999
+    maps[1] = maps[1]._new_instance(maps[1].data, maps[1].meta, mask=maps[1].data == 9999)
 
     result = desaturate(maps)[3]
 

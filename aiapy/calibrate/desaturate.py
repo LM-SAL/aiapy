@@ -74,7 +74,7 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
     time. This uses the short exposures where they are good, as DESAT does
     for its background :cite:p:`schwartz2014`.
 
-    A pixel that is affected in all shorter exposures within a
+    A pixel that is affected or masked in all shorter exposures within a
     minute is left as it was recorded and is set in the mask of the map. In a
     series without shorter exposures, such as the 171 Å images of some flares,
     that is every affected pixel: those can only be rebuilt from the
@@ -147,6 +147,10 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
         raise ValueError(msg)
     level = saturation_level.to_value(maps[0].unit)
     affected = [_affected(smap.data, level) for smap in maps]
+    # A masked pixel says nothing about that pixel in another frame
+    unusable = [
+        pixels if smap.mask is None else pixels | smap.mask for pixels, smap in zip(affected, maps, strict=True)
+    ]
     seconds = np.array([(smap.reference_date - maps[0].reference_date).to_value(u.s) for smap in maps])
     exposures = np.array([smap.exposure_time.to_value(u.s) for smap in maps])
     desaturated = []
@@ -163,7 +167,7 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
         shape = (near.size, pixels.sum())
         rates = np.array([maps[frame].data[pixels] / exposures[frame] for frame in near]).reshape(shape)
         # NaN says nothing about a pixel either
-        clean = np.array([~affected[frame][pixels] for frame in near], dtype=bool).reshape(shape) & np.isfinite(rates)
+        clean = np.array([~unusable[frame][pixels] for frame in near], dtype=bool).reshape(shape) & np.isfinite(rates)
         flux = exposures[this] * _from_other_frames(rates, clean, seconds[near] - seconds[this])
         image = smap.data.astype(float)
         # A pixel that no nearby frame has clean keeps what it read
