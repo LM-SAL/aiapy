@@ -16,7 +16,8 @@ channels can take its place.
 This example needs sunpy 8.1 or later, which lets maps go in an
 `ndcube.NDCollection`.
 
-On Windows, on macOS, and on Linux from Python 3.14, this code  re-imports itself.
+``demregpy`` solves the pixels in several worker processes.
+On Windows, on macOS, and on Linux from Python 3.14, this code re-imports itself.
 Therefore the imports and every step are under ``if __name__ == "__main__":``,
 so that those processes do not repeat them.
 In a notebook, you can leave that line out.
