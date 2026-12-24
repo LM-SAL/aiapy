@@ -12,14 +12,14 @@ Against withheld short exposures
 
 The method was checked on 24 saturated images of 13 flares from 2011 to 2017 (GOES class C9.7 to X9.3), in all seven EUV channels.
 Each has a short exposure without saturated pixels 12 s before and after it.
-These two, interpolated to the time of the image, were taken as the truth and withheld, so the nearest images left were 24 to 40 s away, two to three times further than in use.
-The error is the sum of the absolute differences from the truth over the affected pixels and 40 pixels of their columns, divided by the light there.
+These two, interpolated to the time of the image, were taken as the truth and withheld, so the nearest short exposures left were 34 to 38 s away, about three times further than in use.
+The error is the sum of the absolute differences from the truth over the affected pixels and the pixels up to 40 from a saturated one in its column, divided by the light there.
 
-Rebuilt from the other images, 22 images had an error of 0.02 to 0.24, against 0.21 to 1.45 as recorded.
-The other two, at the peak of an impulsive flare, had 0.49 and 0.72.
+Rebuilt from those, 22 images had an error of 0.02 to 0.24, against 0.21 to 1.45 as recorded.
+The other two, at the peak of an impulsive flare, had 0.50 and 0.68.
 The error was 1.0 to 2.5 times that of the truth itself (median 1.5), taken as half the difference between the two short exposures.
 A rebuild whose only error is the scatter between short exposures would have about 1.4 times.
-With all images given, as in use, every affected pixel of the 24 series was rebuilt.
+With all seven images of each series given, as in use, every affected pixel was rebuilt but 11 of one short exposure, which was saturated itself and had no shorter exposure in its series.
 
 The rebuilt pixels are not scaled to the charge that was recorded: in these images it was 75% to 101% of the light that fell on the affected pixels (87% in the median image).
 
@@ -40,6 +40,7 @@ Images that cannot be rebuilt
 
 In the header keywords of 20 flares, 5% of the saturated normal exposures had no short exposure within a minute, because the exposure control was not alternating in that channel, and in 7% every short exposure within a minute had saturated pixels of its own (0.1% as many, in the median).
 The pixels that no shorter exposure within a minute has clean are left as recorded and are set in the mask of the map.
+That holds for a short exposure with saturated pixels too, which needs a still shorter one.
 They can only be rebuilt from the diffraction pattern, as Adaptive SE-DESAT does :cite:p:`guastavino2026`.
 
 Against DESAT
