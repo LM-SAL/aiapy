@@ -71,8 +71,9 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
     Each affected pixel of an image is rebuilt from the shorter exposures
     taken just before and after it in which that pixel is not affected: its
     count rate is interpolated linearly in time and multiplied by the exposure
-    time. This uses the short exposures where they are good, as DESAT does
-    for its background :cite:p:`schwartz2014`.
+    time, as :cite:t:`kazachenko2017` do for the 1600 Å channel. This uses the
+    short exposures where they are good, as DESAT does for its background
+    :cite:p:`schwartz2014`.
 
     A pixel that is affected or masked in all shorter exposures within a
     minute is left as it was recorded and is set in the mask of the map. In a
