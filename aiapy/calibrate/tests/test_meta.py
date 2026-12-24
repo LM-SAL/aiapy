@@ -1,3 +1,5 @@
+import functools
+import urllib.request
 from unittest.mock import Mock
 
 import numpy as np
@@ -7,7 +9,7 @@ import astropy.units as u
 from astropy.table import QTable
 from astropy.tests.helper import assert_quantity_allclose
 
-from aiapy.calibrate import correct_degradation, estimate_degradation, update_effective_area, update_pointing
+from aiapy.calibrate import correct_degradation, estimate_degradation, update_effective_area, update_pointing, utils
 from aiapy.calibrate.utils import _select_epoch_from_correction_table, get_correction_table
 from aiapy.tests.data import get_test_filepath
 from aiapy.tests.helpers import history, make_aia_map
@@ -98,6 +100,73 @@ def test_update_pointing_no_entry_raises_exception(synthetic_map, synthetic_poin
     synthetic_map.meta["t_obs"] = (synthetic_map.reference_date - 30 * u.year).isot
     with pytest.raises(IndexError, match="No valid entries for"):
         update_pointing(synthetic_map, pointing_table=synthetic_pointing_table)
+
+
+def test_update_pointing_fetches_newer_table(synthetic_map, synthetic_pointing_table, monkeypatch, tmp_path) -> None:
+    table_file = tmp_path / "aia_pointing_table.csv"
+    downloads = []
+
+    def publish(shift):
+        table = synthetic_pointing_table.copy()
+        table["T_START"] = (table["T_START"] + shift).isot
+        table["T_STOP"] = (table["T_STOP"] + shift).isot
+        table.write(table_file, format="ascii.csv", overwrite=True)
+
+    def download():
+        downloads.append(table_file)
+        return table_file
+
+    monkeypatch.setattr(utils, "_download_pointing_table", download)
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {})
+    # The published table ends a day before the image, and a newer one is not looked for again at once
+    publish(-1 * u.day)
+    for _ in range(2):
+        with pytest.raises(IndexError, match=r'get_pointing_table\("jsoc"'):
+            update_pointing(synthetic_map)
+    assert len(downloads) == 1
+    # Once the interval has passed, the copy kept for the session is replaced by the table published since
+    publish(0 * u.day)
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CHECK_INTERVAL", 0)
+    updated = update_pointing(synthetic_map)
+    assert updated.reference_pixel.x == synthetic_pointing_table[0]["A_193_X0"]
+    assert len(downloads) == 2
+
+
+def test_update_pointing_keeps_table_when_check_fails(synthetic_map, synthetic_pointing_table, monkeypatch) -> None:
+    def offline():
+        msg = "offline"
+        raise OSError(msg)
+
+    monkeypatch.setattr(utils, "_download_pointing_table", offline)
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {"table": synthetic_pointing_table, "checked": -np.inf})
+    t_obs = synthetic_map.reference_date.isot
+    # An image later than the table held for the session looks for a newer one
+    synthetic_map.meta["t_obs"] = (synthetic_map.reference_date + 1 * u.day).isot
+    with pytest.raises(OSError, match="offline"):
+        update_pointing(synthetic_map)
+    synthetic_map.meta["t_obs"] = t_obs
+    updated = update_pointing(synthetic_map)
+    assert updated.reference_pixel.x == synthetic_pointing_table[0]["A_193_X0"]
+
+
+def test_update_pointing_offline_warning_names_caller(
+    synthetic_map, synthetic_pointing_table, monkeypatch, tmp_path
+) -> None:
+    table = synthetic_pointing_table.copy()
+    table["T_START"], table["T_STOP"] = table["T_START"].isot, table["T_STOP"].isot
+    table.write(tmp_path / "aia_pointing_table.csv", format="ascii.csv")
+
+    def offline(request, timeout):  # NOQA: ARG001
+        msg = "offline"
+        raise TimeoutError(msg)
+
+    monkeypatch.setattr(urllib.request, "urlopen", offline)
+    # A partial adds no frame between the caller and the warning
+    monkeypatch.setattr(utils, "_download_pointing_table", functools.partial(utils._download_pointing_table, tmp_path))
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {})
+    with pytest.warns(AIApyUserWarning, match="Could not check for a newer pointing table") as record:
+        update_pointing(synthetic_map)
+    assert record[0].filename == __file__
 
 
 def test_update_pointing_resampled_warning(synthetic_map, synthetic_pointing_table) -> None:

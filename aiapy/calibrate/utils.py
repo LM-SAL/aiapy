@@ -3,12 +3,13 @@ Utilities for computing intensity corrections.
 """
 
 import os
+import time
 import pathlib
 import warnings
-import functools
 import http.client
 import urllib.error
 import urllib.request
+from threading import Lock
 from urllib.parse import urljoin
 
 import numpy as np
@@ -46,6 +47,10 @@ _URL_HASH_ERROR_TABLE = {
 _POINTING_TABLE_URL = (
     "https://raw.githubusercontent.com/LM-SAL/backup-files/refs/heads/aia/generated/aia_pointing_table.csv"
 )
+_POINTING_TABLE_CACHE = {}
+_POINTING_TABLE_LOCK = Lock()
+# Seconds between two looks for a newer table; the table is republished once a day
+_POINTING_TABLE_CHECK_INTERVAL = 600
 LATEST_CORRECTION_VERSION = 10
 _URL_HASH_CORRECTION_TABLE = {
     LATEST_CORRECTION_VERSION: (
@@ -223,11 +228,28 @@ def _download_pointing_table(directory=_download_dir):
     return path
 
 
-@functools.cache
-def _lmsal_pointing_table():
-    # NOTE: This checks for a newer table once per session; long-running sessions
-    # can call _lmsal_pointing_table.cache_clear() to check again.
-    return _format_pointing_table(QTable(astropy_ascii.read(_download_pointing_table())))
+def _get_lmsal_pointing_table(obstime=None):
+    """
+    Return a copy of the LMSAL pointing table kept for the session.
+
+    A newer table is looked for when ``obstime`` is later than the one held,
+    at most once in ``_POINTING_TABLE_CHECK_INTERVAL`` seconds.
+    """
+    # One caller at a time, as concurrent downloads write to the same partial file
+    with _POINTING_TABLE_LOCK:
+        table = _POINTING_TABLE_CACHE.get("table")
+        if table is None or (
+            obstime is not None
+            and obstime >= table["T_STOP"].max()
+            and time.monotonic() - _POINTING_TABLE_CACHE["checked"] >= _POINTING_TABLE_CHECK_INTERVAL
+        ):
+            new = _format_pointing_table(QTable(astropy_ascii.read(_download_pointing_table())))
+            # The copy on disk can be older than the table held, when another process put it there
+            if table is None or new["T_STOP"].max() >= table["T_STOP"].max():
+                table = new
+            _POINTING_TABLE_CACHE.update(table=table, checked=time.monotonic())
+    # Copy so callers cannot modify the table cached for the session
+    return table.copy()
 
 
 def _format_pointing_table(table):
@@ -267,7 +289,7 @@ def get_pointing_table(source="lmsal", time_range=None):
     Retrieve the 3-hourly master pointing table (MPT).
 
     By default, this is the whole LMSAL copy of the `JSOC <http://jsoc.stanford.edu/>`__ table.
-    It is republished daily, so it can lag the JSOC table by up to a day.
+    It is republished daily, so it can lag the JSOC table by about a day.
     It is downloaded once and reused: each session downloads it again only if a newer one has been published.
     With ``source="jsoc"``, the entries in ``time_range`` are queried from JSOC instead.
 
@@ -301,8 +323,7 @@ def get_pointing_table(source="lmsal", time_range=None):
         query = f"aia.master_pointing3h[{start.isot}Z-{end.isot}Z]"
         return _format_pointing_table(QTable.from_pandas(_get_data_from_jsoc(query=query, key="**ALL**")))
     if source.lower() == "lmsal":
-        # Copy so callers cannot modify the table cached for the session
-        return _lmsal_pointing_table().copy()
+        return _get_lmsal_pointing_table()
     msg = f"Invalid source: {source}, must be one of 'jsoc' or 'lmsal'"
     raise ValueError(msg)
 

@@ -1,8 +1,11 @@
+import functools
 import contextlib
 import http.client
 import urllib.error
 import urllib.request
 from types import SimpleNamespace
+from threading import Lock, Barrier
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -204,6 +207,9 @@ def test_use_newest_record_in_correction_tables(time, jsoc_correction_table, lat
     assert_quantity_allclose(d_jsoc, d_ssw, rtol=1e-4)
 
 
+POINTING_TABLE = "T_START,T_STOP,A_094_X0\n2010-05-13T00:00:00Z,2010-05-13T03:00:00Z,2048.3\n"
+
+
 def _fake_urlopen(requests, *, body=b"", error=None):
     def urlopen(request, timeout):  # NOQA: ARG001
         requests.append(request)
@@ -249,7 +255,7 @@ def test_download_pointing_table_offline(monkeypatch, tmp_path, error) -> None:
 
 def test_lmsal_pointing_table_cached_per_session(monkeypatch, tmp_path) -> None:
     table_file = tmp_path / "aia_pointing_table.csv"
-    table_file.write_text("T_START,T_STOP,A_094_X0\n2010-05-13T00:00:00Z,2010-05-13T03:00:00Z,2048.3\n")
+    table_file.write_text(POINTING_TABLE)
     downloads = []
 
     def download():
@@ -257,11 +263,66 @@ def test_lmsal_pointing_table_cached_per_session(monkeypatch, tmp_path) -> None:
         return table_file
 
     monkeypatch.setattr(utils, "_download_pointing_table", download)
-    utils._lmsal_pointing_table.cache_clear()
-    try:
-        table = get_pointing_table("lmsal")
-        table["A_094_X0"][0] = 0 * u.pix
-        assert get_pointing_table("lmsal")["A_094_X0"][0] == 2048.3 * u.pix
-        assert len(downloads) == 1
-    finally:
-        utils._lmsal_pointing_table.cache_clear()
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {})
+    table = get_pointing_table("lmsal")
+    table["A_094_X0"][0] = 0 * u.pix
+    assert get_pointing_table("lmsal")["A_094_X0"][0] == 2048.3 * u.pix
+    assert len(downloads) == 1
+
+
+class _LockReachedTogether:
+    """
+    A lock that two callers reach before either takes it, so that the second
+    is waiting while the first one downloads.
+    """
+
+    def __init__(self) -> None:
+        self._lock, self._together = Lock(), Barrier(2)
+
+    def __enter__(self) -> None:
+        self._together.wait(5)
+        self._lock.acquire()
+
+    def __exit__(self, *args) -> None:
+        self._lock.release()
+
+
+def test_lmsal_pointing_table_concurrent_calls_share_a_download(monkeypatch, tmp_path) -> None:
+    table_file = tmp_path / "aia_pointing_table.csv"
+    table_file.write_text(POINTING_TABLE)
+    downloads = []
+
+    def download():
+        downloads.append(table_file)
+        return table_file
+
+    monkeypatch.setattr(utils, "_download_pointing_table", download)
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {})
+    monkeypatch.setattr(utils, "_POINTING_TABLE_LOCK", _LockReachedTogether())
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = pool.map(get_pointing_table, ["lmsal"] * 2)
+    assert len(first) == len(second) == 1
+    assert len(downloads) == 1
+
+
+def test_lmsal_pointing_table_older_copy_on_disk_is_not_taken(monkeypatch, tmp_path) -> None:
+    table_file = tmp_path / "aia_pointing_table.csv"
+    table_file.write_text(POINTING_TABLE.replace("03:00:00Z", "06:00:00Z"))
+    monkeypatch.setattr(utils, "_download_pointing_table", lambda: table_file)
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {})
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CHECK_INTERVAL", 0)
+    get_pointing_table("lmsal")
+    # Another process leaves an older table on disk, which a look for a newer one then reads
+    table_file.write_text(POINTING_TABLE)
+    assert utils._get_lmsal_pointing_table(Time("2011-01-01"))["T_STOP"].max() == Time("2010-05-13T06:00:00")
+
+
+def test_pointing_table_offline_warning_names_caller(monkeypatch, tmp_path) -> None:
+    (tmp_path / "aia_pointing_table.csv").write_text(POINTING_TABLE)
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen([], error=TimeoutError("offline")))
+    # A partial adds no frame between the caller and the warning
+    monkeypatch.setattr(utils, "_download_pointing_table", functools.partial(_download_pointing_table, tmp_path))
+    monkeypatch.setattr(utils, "_POINTING_TABLE_CACHE", {})
+    with pytest.warns(AIApyUserWarning, match="Could not check for a newer pointing table") as record:
+        get_pointing_table("lmsal")
+    assert record[0].filename == __file__

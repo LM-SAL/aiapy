@@ -1,0 +1,2 @@
+`aiapy.calibrate.update_pointing` now looks for a newer LMSAL pointing table when the image is later than the table held for the session, at most once in ten minutes.
+When the image is later than that table too, the error says how to query JSOC, whose table can be about a day ahead of the LMSAL copy.
