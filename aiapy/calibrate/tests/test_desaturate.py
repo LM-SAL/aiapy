@@ -54,9 +54,12 @@ def test_desaturate_from_other_frames():
     exposures = [0.1, 2, 0.1, 2, 0.1]
     rates = [100 + xx + flare * (1 + 0.02 * time) for time in seconds]
     maps = [_frame(*frame) for frame in zip(rates, seconds, exposures, strict=True)]
+    maps[1].meta["blank"] = -32768
 
     result = desaturate(maps)
 
+    # BLANK is for integers, and the rebuilt image is floating point
+    assert "blank" not in result[1].meta
     for frame in (0, 2, 4):
         assert result[frame] is maps[frame]
     for frame in (1, 3):

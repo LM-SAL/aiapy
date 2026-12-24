@@ -175,6 +175,8 @@ def desaturate(maps, *, saturation_level: u.DN = 15000 * u.DN):
         unknown[pixels] = np.isnan(flux)
         image[pixels] = np.where(np.isnan(flux), image[pixels], flux)
         meta = copy.deepcopy(smap.meta)
+        # BLANK only applies to integer data, and astropy warns when a floating point image is saved with it
+        meta.pop("blank", None)
         # The saturated pixels that are left are those that could not be rebuilt
         meta["nsatpix"] = int((unknown & (smap.data >= level)).sum())
         left = f", {unknown.sum()} left as recorded" if unknown.any() else ""
