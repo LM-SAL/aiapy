@@ -118,8 +118,8 @@ if __name__ == "__main__":
 # `aiapy.calibrate.estimate_error` computes the uncertainty from the counts.
 # It treats each pixel as one detector pixel, which is an approximation here,
 # because registering an image interpolates between its pixels. The solver
-# does not accept negative counts, which the dark subtraction leaves in faint
-# pixels, so we set them to zero.
+# does not accept negative counts, which the dark subtraction and the
+# interpolation leave in faint pixels, so we set them to zero.
 #
 # We compute each temperature response at the time of its image, from the
 # CHIANTI 11 emissivities :cite:p:`dufresne2024`. These assume coronal
