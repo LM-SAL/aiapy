@@ -198,6 +198,7 @@ if __name__ == "__main__":
     plt.show()
 
 ###############################################################################
-# The emission measure in the hottest bins is the least constrained. Outside
-# flares, little of the signal in any channel comes from plasma that hot, so
-# those bins are noisy and should be read with care.
+# The bins above 5 MK, which are not shown, are the least constrained. Only
+# the 94 Å channel is most sensitive to plasma that hot, and it is also
+# sensitive to plasma near 1 MK, so the solver cannot separate the two well.
+# Those bins should be read with care.
