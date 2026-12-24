@@ -1,10 +1,10 @@
 """
-=========================================
-Computing a differential emission measure
-=========================================
+===============================================
+Computing a Differential Emission Measure (DEM)
+===============================================
 
 This example shows how to prepare the six optically thin EUV channels of AIA
-for a differential emission measure (DEM) inversion, and how to pass them to
+for a Differential Emission Measure (DEM) inversion, and how to pass them to
 a solver.
 
 aiapy does not solve for the DEM itself. Here we use
@@ -16,10 +16,9 @@ channels can take its place.
 This example needs sunpy 8.1 or later, which lets maps go in an
 `ndcube.NDCollection`.
 
-``demregpy`` solves the pixels in several processes. On Windows, on macOS,
-and on Linux from Python 3.14, each of them imports this script again when
-it starts. The imports and every step are therefore under
-``if __name__ == "__main__":``, so that those processes do not repeat them.
+On Windows, on macOS, and on Linux from Python 3.14, this code  re-imports itself.
+Therefore the imports and every step are under ``if __name__ == "__main__":``,
+so that those processes do not repeat them.
 In a notebook, you can leave that line out.
 """
 
