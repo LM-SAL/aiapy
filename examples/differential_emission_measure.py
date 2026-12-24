@@ -41,10 +41,10 @@ if __name__ == "__main__":
 
 ###############################################################################
 # The DEM says how much plasma there is along the line of sight at each
-# temperature: :math:`\mathrm{DEM}(T) = n_e^2\,\mathrm{d}h/\mathrm{d}T`, where
-# :math:`n_e` is the electron density and :math:`h` is the distance along the
-# line of sight. For optically thin plasma, the count rate :math:`g_i` of
-# channel :math:`i` is
+# temperature: :math:`\mathrm{DEM}(T) = n_e n_\mathrm{H}\,\mathrm{d}h/\mathrm{d}T`,
+# where :math:`n_e` and :math:`n_\mathrm{H}` are the electron and hydrogen
+# densities and :math:`h` is the distance along the line of sight. For
+# optically thin plasma, the count rate :math:`g_i` of channel :math:`i` is
 #
 # .. math::
 #
