@@ -26,7 +26,7 @@ from astropy.visualization import AsinhStretch, ImageNormalize, PercentileInterv
 
 import sunpy.map
 
-from aiapy.calibrate import correct_degradation, register, update_pointing
+from aiapy.calibrate import correct_degradation, correct_light_leak, register, update_pointing
 from aiapy.calibrate.utils import get_correction_table, get_pointing_table
 
 ###############################################################################
@@ -57,6 +57,14 @@ file_193 = pooch.retrieve(
 )
 
 map_94, map_171, map_193 = sunpy.map.Map([file_94, file_171, file_193])
+
+###############################################################################
+# First, we subtract the visible light that leaks into the 94 Å channel, which
+# would otherwise be left in the Fe XVIII image. The leak is small in 2011, but
+# by late 2026 it was about two thirds of the 94 Å signal on the disk
+# (see the :ref:`sphx_glr_generated_gallery_correct_light_leak.py` example).
+
+map_94 = correct_light_leak(map_94)
 
 ###############################################################################
 # Before we can combine the three channels, they need to be on the same pixel
