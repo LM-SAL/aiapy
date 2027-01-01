@@ -9,3 +9,4 @@ Getting started with ``aiapy``
 
     installation
     preparing_data
+    desaturate_validation
